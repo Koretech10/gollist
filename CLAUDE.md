@@ -37,7 +37,10 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ├── CLAUDE.md
 ├── Makefile                     # commandes de développement courantes (`make help`)
 ├── .githooks/pre-commit         # vérifications avant commit (voir §3)
-├── compose.yaml                 # Docker Compose : FrankenPHP (service `php` : PHP, Caddy, Mercure), PostgreSQL
+├── ops/                         # exploitation : tout ce qui construit ou fait tourner les conteneurs
+│   ├── compose.yaml             # Docker Compose : FrankenPHP (service `php` : PHP, Caddy, Mercure), PostgreSQL
+│   ├── compose.override.yaml    # surcharge de développement (ajoutée par le Makefile)
+│   └── php/                     # image FrankenPHP : Dockerfile, Caddyfile, configuration PHP, point d’entrée
 ├── docs/
 │   ├── cahier-des-charges.md
 │   └── plan-de-developpement.md
@@ -49,6 +52,8 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 └── shared/
     └── sync-scenarios/          # cas JSON exécutés par les tests PHP ET Dart (voir §9.3)
 ```
+
+Tout fichier d’exploitation (Dockerfile, fichiers compose, configuration de FrankenPHP, de Caddy ou de PHP, point d’entrée des conteneurs, déploiement) vit dans `ops/`. `server/` et `client/` ne contiennent que le code des applications et leur configuration. Les fichiers compose étant dans `ops/`, `docker compose` se lance par le `Makefile`, qui lui passe ces fichiers.
 
 ---
 
@@ -62,6 +67,8 @@ Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dan
 |---|---|
 | `make help` | Liste les commandes disponibles (commande par défaut de `make`). |
 | `make doctor` | Vérifie le poste de développement : outils, versions et réglages, avec pour chaque manque la commande à lancer ou la section de `docs/installation-poste-dev.md` à suivre. Lançable sans `make` : `bash scripts/doctor.sh`. |
+| `make up` | Installe les dépendances PHP si `composer.json` ou `composer.lock` a changé (Composer tourne dans un conteneur jetable, avec l’utilisateur du poste), puis construit et démarre les conteneurs et attend qu’ils soient prêts. Le serveur répond sur `https://localhost`. Le conteneur `php` n’installe jamais rien lui-même. |
+| `make down` | Arrête les conteneurs. |
 
 ---
 
@@ -536,6 +543,6 @@ Aucune pour l’instant.
   - le jeton est stocké sur l’appareil ; il n’est jamais placé dans une URL ni journalisé.
 - **Gestion d’état Flutter** (2026-12-18) : Riverpod, **sans génération de code** (§8.2). Il sert surtout à injecter les handlers, repositories et services dans les écrans (rôle du conteneur de services de Symfony) et à exposer les requêtes drift observées.
 - **Serveur web et proxy inverse** (2026-12-18) : FrankenPHP, un seul conteneur `php` qui réunit Caddy (HTTPS), PHP et le hub Mercure intégré, sur la base du modèle Docker officiel de Symfony. Caddy sert aussi les fichiers de la PWA et l’APK. Le serveur d’hébergement n’a pas de proxy inverse existant : FrankenPHP occupe directement les ports 80 et 443.
-- **Configuration de l’instance** (2026-12-18) : `server/.env`, commité, déclare **toutes** les variables avec une valeur par défaut sans secret ; une variable ajoutée au code est ajoutée à ce fichier, commentée. `server/.env.local`, ignoré par Git, contient les valeurs de l’instance (domaine, mots de passe, clés Mercure) : c’est le seul fichier à remplir. Il n’y a pas de `.env` à la racine. Les conteneurs qui lisent aussi ces variables (Caddy et Mercure, PostgreSQL) les reçoivent par `env_file` dans `compose.yaml` (`server/.env` puis `server/.env.local`) : les valeurs y restent donc littérales, sans référence `${…}` entre variables. Le client Flutter n’a aucun fichier `.env` et n’embarque aucun secret.
+- **Configuration de l’instance** (2026-12-18) : `server/.env`, commité, déclare **toutes** les variables avec une valeur par défaut sans secret ; une variable ajoutée au code est ajoutée à ce fichier, commentée. `server/.env.local`, ignoré par Git, contient les valeurs de l’instance (domaine, mots de passe, clés Mercure) : c’est le seul fichier à remplir. Il n’y a pas de `.env` à la racine. Les conteneurs qui lisent aussi ces variables (Caddy et Mercure, PostgreSQL) les reçoivent par `env_file` dans `ops/compose.yaml` (`server/.env` puis `server/.env.local`) : les valeurs y restent donc littérales, sans référence `${…}` entre variables. Le client Flutter n’a aucun fichier `.env` et n’embarque aucun secret.
 - **Aide intégrée** (2026-12-18) : rédigée au lot 8 du plan, pour toutes les fonctions livrées jusque-là (voir §4.1).
 - **Appareils de test** (2026-12-18) : émulateur Android ou téléphone réel en débogage USB.
