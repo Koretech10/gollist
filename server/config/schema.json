@@ -331,6 +331,198 @@
             }
         },
         "nodes": {
+            "api_platform": {
+                "$ref": "#/$defs/types/variable"
+            },
+            "asset": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "strict_mode": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": false,
+                                "description": "Throw an exception if an entry is missing from the manifest.json."
+                            },
+                            "version_strategy": {
+                                "$ref": "#/$defs/types/scalar",
+                                "default": null
+                            },
+                            "version": {
+                                "$ref": "#/$defs/types/scalar",
+                                "default": null
+                            },
+                            "version_format": {
+                                "$ref": "#/$defs/types/scalar",
+                                "default": "%%s?%%s"
+                            },
+                            "json_manifest_path": {
+                                "$ref": "#/$defs/types/scalar",
+                                "default": null
+                            },
+                            "base_path": {
+                                "$ref": "#/$defs/types/scalar",
+                                "default": ""
+                            },
+                            "base_urls": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/$defs/types/array_null",
+                                        "items": {
+                                            "$ref": "#/$defs/types/scalar"
+                                        },
+                                        "minItems": 1
+                                    },
+                                    {
+                                        "$ref": "#/$defs/types/object_null",
+                                        "additionalProperties": {
+                                            "$ref": "#/$defs/types/scalar"
+                                        },
+                                        "minProperties": 1,
+                                        "minItems": 1
+                                    },
+                                    {
+                                        "type": [
+                                            "string"
+                                        ]
+                                    }
+                                ]
+                            },
+                            "packages": {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "additionalProperties": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "strict_mode": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": false,
+                                            "description": "Throw an exception if an entry is missing from the manifest.json."
+                                        },
+                                        "version_strategy": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null
+                                        },
+                                        "version": {
+                                            "$ref": "#/$defs/types/scalar"
+                                        },
+                                        "version_format": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null
+                                        },
+                                        "json_manifest_path": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": null
+                                        },
+                                        "base_path": {
+                                            "$ref": "#/$defs/types/scalar",
+                                            "default": ""
+                                        },
+                                        "base_urls": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/array_null",
+                                                    "items": {
+                                                        "$ref": "#/$defs/types/scalar"
+                                                    },
+                                                    "minItems": 1
+                                                },
+                                                {
+                                                    "$ref": "#/$defs/types/object_null",
+                                                    "additionalProperties": {
+                                                        "$ref": "#/$defs/types/scalar"
+                                                    },
+                                                    "minProperties": 1,
+                                                    "minItems": 1
+                                                },
+                                                {
+                                                    "type": [
+                                                        "string"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "patternProperties": {
+                                        "^base_url$": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                },
+                                                {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/scalar"
+                                                            },
+                                                            "minItems": 1
+                                                        },
+                                                        {
+                                                            "type": [
+                                                                "string"
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        },
+                        "patternProperties": {
+                            "^base_url$": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/$defs/types/scalar"
+                                    },
+                                    {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/$defs/types/array_null",
+                                                "items": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                },
+                                                "minItems": 1
+                                            },
+                                            {
+                                                "type": [
+                                                    "string"
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            "^package$": {
+                                "$ref": "#/$defs/types/variable"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true,
+                    "strict_mode": false,
+                    "version_strategy": null,
+                    "version": null,
+                    "version_format": "%%s?%%s",
+                    "json_manifest_path": null,
+                    "base_path": "",
+                    "base_urls": [],
+                    "packages": []
+                }
+            },
             "cache": {
                 "$ref": "#/$defs/types/object_null_or_true",
                 "properties": {
@@ -2496,7 +2688,7 @@
                         "$ref": "#/$defs/nodes/router"
                     },
                     "assets": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/asset"
                     },
                     "asset_mapper": {
                         "$ref": "#/$defs/types/variable"
@@ -2505,25 +2697,25 @@
                         "$ref": "#/$defs/types/variable"
                     },
                     "validation": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/validation"
                     },
                     "serializer": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/serializer"
                     },
                     "property_access": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/property_access"
                     },
                     "type_info": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/type_info"
                     },
                     "property_info": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/property_info"
                     },
                     "cache": {
                         "$ref": "#/$defs/nodes/cache"
                     },
                     "web_link": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/web_link"
                     },
                     "lock": {
                         "$ref": "#/$defs/types/variable"
@@ -2550,7 +2742,7 @@
                         "$ref": "#/$defs/types/variable"
                     },
                     "uid": {
-                        "$ref": "#/$defs/types/variable"
+                        "$ref": "#/$defs/nodes/uid"
                     },
                     "html_sanitizer": {
                         "$ref": "#/$defs/types/variable"
@@ -2887,6 +3079,89 @@
                 },
                 "additionalProperties": false
             },
+            "property_access": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "magic_call": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": false
+                            },
+                            "magic_get": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "magic_set": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "throw_exception_on_invalid_index": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": false
+                            },
+                            "throw_exception_on_invalid_property_path": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "wildcard_reads": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": false,
+                                "description": "Enables reading every element of a collection through a \"[*]\" wildcard."
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true,
+                    "magic_call": false,
+                    "magic_get": true,
+                    "magic_set": true,
+                    "throw_exception_on_invalid_index": false,
+                    "throw_exception_on_invalid_property_path": true,
+                    "wildcard_reads": false
+                },
+                "description": "Property access configuration"
+            },
+            "property_info": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "with_constructor_extractor": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true,
+                                "description": "Registers the constructor extractor."
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true,
+                    "with_constructor_extractor": true
+                },
+                "description": "Property info configuration"
+            },
             "router": {
                 "anyOf": [
                     {
@@ -2940,6 +3215,126 @@
                     "http_port": 80,
                     "https_port": 443,
                     "utf8": true
+                }
+            },
+            "serializer": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "enable_attributes": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "name_converter": {
+                                "$ref": "#/$defs/types/scalar"
+                            },
+                            "circular_reference_handler": {
+                                "$ref": "#/$defs/types/scalar"
+                            },
+                            "max_depth_handler": {
+                                "$ref": "#/$defs/types/scalar"
+                            },
+                            "mapping": {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "properties": {
+                                    "paths": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/$defs/types/array_null_or_true",
+                                                "items": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                }
+                                            },
+                                            {
+                                                "$ref": "#/$defs/types/object_null_or_true",
+                                                "additionalProperties": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                }
+                                            }
+                                        ]
+                                    }
+                                },
+                                "patternProperties": {
+                                    "^path$": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/$defs/types/scalar"
+                                            },
+                                            {
+                                                "$ref": "#/$defs/types/array_null_or_true",
+                                                "items": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                }
+                                            }
+                                        ]
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "default": {
+                                    "paths": []
+                                }
+                            },
+                            "default_context": {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "additionalProperties": {
+                                    "$ref": "#/$defs/types/variable"
+                                }
+                            },
+                            "named_serializers": {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "additionalProperties": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "name_converter": {
+                                            "$ref": "#/$defs/types/scalar"
+                                        },
+                                        "default_context": {
+                                            "$ref": "#/$defs/types/object_null_or_true",
+                                            "additionalProperties": {
+                                                "$ref": "#/$defs/types/variable"
+                                            }
+                                        },
+                                        "include_built_in_normalizers": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": true,
+                                            "description": "Whether to include the built-in normalizers"
+                                        },
+                                        "include_built_in_encoders": {
+                                            "$ref": "#/$defs/types/boolean",
+                                            "default": true,
+                                            "description": "Whether to include the built-in encoders"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        },
+                        "patternProperties": {
+                            "^named_serializer$": {
+                                "$ref": "#/$defs/types/variable"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true,
+                    "enable_attributes": true,
+                    "mapping": {
+                        "paths": []
+                    },
+                    "default_context": [],
+                    "named_serializers": []
                 }
             },
             "twig": {
@@ -3154,6 +3549,382 @@
                 },
                 "additionalProperties": false
             },
+            "type_info": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "aliases": {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "additionalProperties": {
+                                    "$ref": "#/$defs/types/scalar"
+                                },
+                                "description": "Additional type aliases to be used during type context creation."
+                            }
+                        },
+                        "patternProperties": {
+                            "^alias$": {
+                                "$ref": "#/$defs/types/variable"
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true,
+                    "aliases": []
+                }
+            },
+            "uid": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "default_uuid_version": {
+                                "anyOf": [
+                                    {
+                                        "enum": [
+                                            7,
+                                            6,
+                                            4,
+                                            1
+                                        ]
+                                    },
+                                    {
+                                        "$ref": "#/$defs/types/param"
+                                    }
+                                ],
+                                "default": 7
+                            },
+                            "name_based_uuid_version": {
+                                "anyOf": [
+                                    {
+                                        "enum": [
+                                            5,
+                                            3
+                                        ]
+                                    },
+                                    {
+                                        "$ref": "#/$defs/types/param"
+                                    }
+                                ],
+                                "default": 5
+                            },
+                            "name_based_uuid_namespace": {
+                                "$ref": "#/$defs/types/scalar"
+                            },
+                            "time_based_uuid_version": {
+                                "anyOf": [
+                                    {
+                                        "enum": [
+                                            7,
+                                            6,
+                                            1
+                                        ]
+                                    },
+                                    {
+                                        "$ref": "#/$defs/types/param"
+                                    }
+                                ],
+                                "default": 7
+                            },
+                            "time_based_uuid_node": {
+                                "$ref": "#/$defs/types/scalar"
+                            },
+                            "uuid47_secret": {
+                                "$ref": "#/$defs/types/scalar",
+                                "default": null,
+                                "description": "A high-entropy secret used by the \"uuid47_transformer\" service. Defaults to the \"kernel.secret\" parameter; the service is not registered when neither is defined."
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true,
+                    "default_uuid_version": 7,
+                    "name_based_uuid_version": 5,
+                    "time_based_uuid_version": 7,
+                    "uuid47_secret": null
+                }
+            },
+            "validation": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "enable_attributes": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            },
+                            "static_method": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/$defs/types/array_null_or_boolean",
+                                        "items": {
+                                            "$ref": "#/$defs/types/scalar"
+                                        }
+                                    },
+                                    {
+                                        "$ref": "#/$defs/types/object_null_or_boolean",
+                                        "additionalProperties": {
+                                            "$ref": "#/$defs/types/scalar"
+                                        }
+                                    },
+                                    {
+                                        "type": [
+                                            "string"
+                                        ]
+                                    }
+                                ],
+                                "default": [
+                                    "loadValidatorMetadata"
+                                ]
+                            },
+                            "translation_domain": {
+                                "$ref": "#/$defs/types/scalar",
+                                "default": "validators"
+                            },
+                            "email_validation_mode": {
+                                "anyOf": [
+                                    {
+                                        "enum": [
+                                            "html5",
+                                            "html5-allow-no-tld",
+                                            "strict"
+                                        ]
+                                    },
+                                    {
+                                        "$ref": "#/$defs/types/param"
+                                    }
+                                ],
+                                "default": "html5"
+                            },
+                            "mapping": {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "properties": {
+                                    "paths": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/$defs/types/array_null_or_true",
+                                                "items": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                }
+                                            },
+                                            {
+                                                "$ref": "#/$defs/types/object_null_or_true",
+                                                "additionalProperties": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                }
+                                            }
+                                        ]
+                                    }
+                                },
+                                "patternProperties": {
+                                    "^path$": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/$defs/types/scalar"
+                                            },
+                                            {
+                                                "$ref": "#/$defs/types/array_null_or_true",
+                                                "items": {
+                                                    "$ref": "#/$defs/types/scalar"
+                                                }
+                                            }
+                                        ]
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "default": {
+                                    "paths": []
+                                }
+                            },
+                            "not_compromised_password": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/$defs/types/object_null",
+                                        "properties": {
+                                            "enabled": {
+                                                "$ref": "#/$defs/types/boolean_null",
+                                                "default": null,
+                                                "description": "When disabled, compromised passwords will be accepted as valid. Defaults to false when \"framework.test\" is enabled, to true otherwise."
+                                            },
+                                            "endpoint": {
+                                                "$ref": "#/$defs/types/scalar",
+                                                "default": null,
+                                                "description": "API endpoint for the NotCompromisedPassword Validator."
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    {
+                                        "type": [
+                                            "boolean"
+                                        ]
+                                    }
+                                ],
+                                "default": {
+                                    "enabled": null,
+                                    "endpoint": null
+                                }
+                            },
+                            "disable_translation": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": false
+                            },
+                            "property_metadata_existence_check": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": false,
+                                "description": "When enabled, validateProperty() and validatePropertyValue() throw an exception if no metadata is found for the given property."
+                            },
+                            "auto_mapping": {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "additionalProperties": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/$defs/types/object_null_or_true",
+                                            "properties": {
+                                                "services": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null_or_true",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/scalar"
+                                                            }
+                                                        },
+                                                        {
+                                                            "$ref": "#/$defs/types/object_null_or_true",
+                                                            "additionalProperties": {
+                                                                "$ref": "#/$defs/types/scalar"
+                                                            }
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            "patternProperties": {
+                                                "^service$": {
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/$defs/types/scalar"
+                                                        },
+                                                        {
+                                                            "$ref": "#/$defs/types/array_null_or_true",
+                                                            "items": {
+                                                                "$ref": "#/$defs/types/scalar"
+                                                            }
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        },
+                                        {
+                                            "$ref": "#/$defs/types/array_null_or_true",
+                                            "items": {
+                                                "$ref": "#/$defs/types/scalar"
+                                            }
+                                        },
+                                        {
+                                            "$ref": "#/$defs/types/object_null_or_true",
+                                            "additionalProperties": {
+                                                "$ref": "#/$defs/types/scalar"
+                                            },
+                                            "propertyNames": {
+                                                "not": {
+                                                    "enum": [
+                                                        "services",
+                                                        "service"
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    ]
+                                },
+                                "description": "A collection of namespaces for which auto-mapping will be enabled by default, or null to opt-in with the EnableAutoMapping constraint.",
+                                "examples": [
+                                    {
+                                        "App\\Entity\\": [],
+                                        "App\\WithSpecificLoaders\\": [
+                                            "validator.property_info_loader"
+                                        ]
+                                    }
+                                ]
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true,
+                    "enable_attributes": true,
+                    "static_method": [
+                        "loadValidatorMetadata"
+                    ],
+                    "translation_domain": "validators",
+                    "email_validation_mode": "html5",
+                    "mapping": {
+                        "paths": []
+                    },
+                    "not_compromised_password": {
+                        "enabled": null,
+                        "endpoint": null
+                    },
+                    "disable_translation": false,
+                    "property_metadata_existence_check": false,
+                    "auto_mapping": []
+                }
+            },
+            "web_link": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/types/object_null",
+                        "properties": {
+                            "enabled": {
+                                "$ref": "#/$defs/types/boolean",
+                                "default": true
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    {
+                        "type": [
+                            "boolean"
+                        ]
+                    }
+                ],
+                "default": {
+                    "enabled": true
+                },
+                "description": "Web links configuration"
+            },
             "web_profiler": {
                 "$ref": "#/$defs/types/object_null_or_true",
                 "properties": {
@@ -3201,6 +3972,12 @@
     },
     "type": "object",
     "properties": {
+        "api_platform": {
+            "$ref": "#/$defs/nodes/api_platform"
+        },
+        "asset": {
+            "$ref": "#/$defs/nodes/asset"
+        },
         "cache": {
             "$ref": "#/$defs/nodes/cache"
         },
@@ -3210,12 +3987,39 @@
         "framework": {
             "$ref": "#/$defs/nodes/framework"
         },
+        "property_access": {
+            "$ref": "#/$defs/nodes/property_access"
+        },
+        "property_info": {
+            "$ref": "#/$defs/nodes/property_info"
+        },
         "router": {
             "$ref": "#/$defs/nodes/router"
+        },
+        "serializer": {
+            "$ref": "#/$defs/nodes/serializer"
+        },
+        "type_info": {
+            "$ref": "#/$defs/nodes/type_info"
+        },
+        "uid": {
+            "$ref": "#/$defs/nodes/uid"
+        },
+        "validation": {
+            "$ref": "#/$defs/nodes/validation"
+        },
+        "web_link": {
+            "$ref": "#/$defs/nodes/web_link"
         },
         "when@dev": {
             "$ref": "#/$defs/types/object_null",
             "properties": {
+                "api_platform": {
+                    "$ref": "#/$defs/nodes/api_platform"
+                },
+                "asset": {
+                    "$ref": "#/$defs/nodes/asset"
+                },
                 "cache": {
                     "$ref": "#/$defs/nodes/cache"
                 },
@@ -3227,12 +4031,33 @@
                 },
                 "imports": true,
                 "parameters": true,
+                "property_access": {
+                    "$ref": "#/$defs/nodes/property_access"
+                },
+                "property_info": {
+                    "$ref": "#/$defs/nodes/property_info"
+                },
                 "router": {
                     "$ref": "#/$defs/nodes/router"
+                },
+                "serializer": {
+                    "$ref": "#/$defs/nodes/serializer"
                 },
                 "services": true,
                 "twig": {
                     "$ref": "#/$defs/nodes/twig"
+                },
+                "type_info": {
+                    "$ref": "#/$defs/nodes/type_info"
+                },
+                "uid": {
+                    "$ref": "#/$defs/nodes/uid"
+                },
+                "validation": {
+                    "$ref": "#/$defs/nodes/validation"
+                },
+                "web_link": {
+                    "$ref": "#/$defs/nodes/web_link"
                 },
                 "web_profiler": {
                     "$ref": "#/$defs/nodes/web_profiler"
@@ -3243,6 +4068,12 @@
         "when@test": {
             "$ref": "#/$defs/types/object_null",
             "properties": {
+                "api_platform": {
+                    "$ref": "#/$defs/nodes/api_platform"
+                },
+                "asset": {
+                    "$ref": "#/$defs/nodes/asset"
+                },
                 "cache": {
                     "$ref": "#/$defs/nodes/cache"
                 },
@@ -3254,12 +4085,33 @@
                 },
                 "imports": true,
                 "parameters": true,
+                "property_access": {
+                    "$ref": "#/$defs/nodes/property_access"
+                },
+                "property_info": {
+                    "$ref": "#/$defs/nodes/property_info"
+                },
                 "router": {
                     "$ref": "#/$defs/nodes/router"
+                },
+                "serializer": {
+                    "$ref": "#/$defs/nodes/serializer"
                 },
                 "services": true,
                 "twig": {
                     "$ref": "#/$defs/nodes/twig"
+                },
+                "type_info": {
+                    "$ref": "#/$defs/nodes/type_info"
+                },
+                "uid": {
+                    "$ref": "#/$defs/nodes/uid"
+                },
+                "validation": {
+                    "$ref": "#/$defs/nodes/validation"
+                },
+                "web_link": {
+                    "$ref": "#/$defs/nodes/web_link"
                 },
                 "web_profiler": {
                     "$ref": "#/$defs/nodes/web_profiler"
@@ -3272,6 +4124,12 @@
         "^when@[a-zA-Z0-9]+$": {
             "$ref": "#/$defs/types/object_null",
             "properties": {
+                "api_platform": {
+                    "$ref": "#/$defs/nodes/api_platform"
+                },
+                "asset": {
+                    "$ref": "#/$defs/nodes/asset"
+                },
                 "cache": {
                     "$ref": "#/$defs/nodes/cache"
                 },
@@ -3281,8 +4139,29 @@
                 "framework": {
                     "$ref": "#/$defs/nodes/framework"
                 },
+                "property_access": {
+                    "$ref": "#/$defs/nodes/property_access"
+                },
+                "property_info": {
+                    "$ref": "#/$defs/nodes/property_info"
+                },
                 "router": {
                     "$ref": "#/$defs/nodes/router"
+                },
+                "serializer": {
+                    "$ref": "#/$defs/nodes/serializer"
+                },
+                "type_info": {
+                    "$ref": "#/$defs/nodes/type_info"
+                },
+                "uid": {
+                    "$ref": "#/$defs/nodes/uid"
+                },
+                "validation": {
+                    "$ref": "#/$defs/nodes/validation"
+                },
+                "web_link": {
+                    "$ref": "#/$defs/nodes/web_link"
                 }
             }
         }

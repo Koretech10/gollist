@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../schema.json
-# Twig ne sert qu’au profiler, en dev.
+# Twig ne sert qu’au profiler et à la documentation de l’API, en dev.
 when@dev:
     twig:
         file_name_pattern: '*.twig'

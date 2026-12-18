@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../schema.json
+api_platform:
+    title: Gollist
+    version: 1.0.0
+    show_webby: false
+    # Les ressources vivent dans les domaines : ApiResource/ ou attributs des entités.
+    mapping:
+        paths: ['%kernel.project_dir%/src/Domain']
+    # JSON simple plutôt que JSON-LD : le client Flutter écrit ses fromJson
+    # à la main (CLAUDE.md §8.2).
+    formats:
+        json: ['application/json']
+    patch_formats:
+        json: ['application/merge-patch+json']
+    docs_formats:
+        jsonopenapi: ['application/vnd.openapi+json']
+        html: ['text/html']
+    # Un seul format d’erreur pour toute l’API (RFC 9457).
+    error_formats:
+        jsonproblem: ['application/problem+json']
+    # Scalar charge son script depuis un CDN : aucune requête ne doit sortir
+    # de l’instance. Swagger UI, servi localement, suffit ; ReDoc fait doublon.
+    enable_scalar: false
+    enable_re_doc: false
+    defaults:
+        stateless: true
+        cache_headers:
+            vary: ['Content-Type', 'Authorization', 'Origin']
+
+# La documentation (catalogue des routes) n’est consultable qu’en dev.
+when@prod:
+    api_platform:
+        enable_docs: false
+        enable_entrypoint: false
+        enable_swagger: false
+        enable_swagger_ui: false
