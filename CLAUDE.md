@@ -6,7 +6,7 @@ Ce fichier est lu au début de chaque session. Il fixe les règles de travail et
 - Avant d’implémenter une fonction, relire la section du cahier des charges qui la décrit (références F01 à F17).
 - L’ordre de développement, découpé en lots et en PR, est dans `docs/plan-de-developpement.md`.
 - Les points listés au §10 (« Décisions ouvertes ») ne sont **pas** tranchés : poser la question avant d’en choisir un.
-- La structure du §2 et les configurations citées (`Makefile`, hook, `.php-cs-fixer.dist.php`, `.editorconfig`…) décrivent la **cible** : un élément n’existe qu’une fois ajouté par la PR du plan qui l’introduit.
+- La structure du §2 et les configurations citées (`Makefile`, hook, `server/config/checkers/`, `.editorconfig`…) décrivent la **cible** : un élément n’existe qu’une fois ajouté par la PR du plan qui l’introduit.
 
 ---
 
@@ -36,15 +36,21 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 /
 ├── CLAUDE.md
 ├── Makefile                     # commandes de développement courantes (`make help`)
+├── .editorconfig                # formatage des fichiers (voir §5.5)
 ├── .githooks/pre-commit         # vérifications avant commit (voir §3)
+├── scripts/
+│   └── doctor.sh                # diagnostic du poste de développement (`make doctor`)
 ├── ops/                         # exploitation : tout ce qui construit ou fait tourner les conteneurs
 │   ├── compose.yaml             # Docker Compose : FrankenPHP (service `php` : PHP, Caddy, Mercure), PostgreSQL
 │   ├── compose.override.yaml    # surcharge de développement (ajoutée par le Makefile)
 │   └── php/                     # image FrankenPHP : Dockerfile, Caddyfile, configuration PHP, point d’entrée
 ├── docs/
 │   ├── cahier-des-charges.md
+│   ├── installation-poste-dev.md
 │   └── plan-de-developpement.md
 ├── server/                      # Symfony (voir §7)
+│   ├── config/checkers/         # configurations de PHP-CS-Fixer, PHPStan et PHPUnit (voir plus bas)
+│   ├── tests/                   # PHPUnit, en miroir de src/ (voir §9.4)
 │   ├── .env                     # toutes les variables, avec leurs valeurs par défaut (commité)
 │   └── .env.local               # valeurs de l’instance : l’unique fichier à remplir (ignoré par Git)
 ├── client/                      # Flutter, Android + PWA (voir §8)
@@ -54,6 +60,8 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ```
 
 Tout fichier d’exploitation (Dockerfile, fichiers compose, configuration de FrankenPHP, de Caddy ou de PHP, point d’entrée des conteneurs, déploiement) vit dans `ops/`. `server/` et `client/` ne contiennent que le code des applications et leur configuration. Les fichiers compose étant dans `ops/`, `docker compose` se lance par le `Makefile`, qui lui passe ces fichiers.
+
+Les configurations des outils de vérification (*checkers*, *linters* et tests) vivent dans `server/config/checkers/` : `php-cs-fixer.php`, `phpstan.neon`, `phpunit.xml`, sans suffixe `.dist`. Leurs chemins sont relatifs à ce dossier, leurs caches vont dans `var/cache/`, ignoré par Git, et le `Makefile` leur passe ce fichier de configuration. Font exception les fichiers qu’un outil ne cherche qu’à un endroit précis : `.editorconfig` à la racine du dépôt, que les éditeurs cherchent en remontant les dossiers.
 
 ---
 
@@ -69,6 +77,9 @@ Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dan
 | `make doctor` | Vérifie le poste de développement : outils, versions et réglages, avec pour chaque manque la commande à lancer ou la section de `docs/installation-poste-dev.md` à suivre. Lançable sans `make` : `bash scripts/doctor.sh`. |
 | `make up` | Installe les dépendances PHP si `composer.json` ou `composer.lock` a changé (Composer tourne dans un conteneur jetable, avec l’utilisateur du poste), puis construit et démarre les conteneurs (`php`, `database`) et attend qu’ils soient prêts. Le serveur répond sur `https://localhost`. Le conteneur `php` n’installe jamais rien lui-même. |
 | `make down` | Arrête les conteneurs. Les données de la base sont conservées. |
+| `make hooks` | Active le hook pre-commit du dépôt (`git config core.hooksPath .githooks`). À lancer une fois après le clonage. |
+| `make server-check` | Vérifie le serveur, dans un conteneur jetable : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max), tests (PHPUnit, sur la base de test créée au besoin). Lancé par le hook quand un commit touche `server/`. |
+| `make server-fix` | Corrige le style du serveur (PHP-CS-Fixer). |
 
 ---
 
@@ -194,7 +205,7 @@ Le format de sortie des quantités (`1,7 kg`) est défini par le cahier des char
 
 ### 5.5 Formatage
 
-- PHP : 4 espaces. Dart : 2 espaces (imposé par `dart format`). YAML, JSON, Markdown : 2 espaces. `Makefile` : tabulations.
+- PHP, YAML, JSON et les autres fichiers : 4 espaces, comme ce qu’écrivent Composer et les recettes Symfony. Dart : 2 espaces (imposé par `dart format`). Markdown : 2 espaces. `Makefile` : tabulations.
 - Fin de ligne LF, saut de ligne final, encodage UTF-8 (voir `.editorconfig`).
 
 ### 5.6 Commentaires
@@ -234,9 +245,9 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 
 ### 7.1 Socle
 
-- PHP 8.3 minimum (constantes typées).
+- PHP 8.5, la version de l’image (exigée par `composer.json`).
 - Chaque fichier commence par `declare(strict_types=1);`.
-- Style : ruleset `@Symfony` + règles de `.php-cs-fixer.dist.php` (imports triés, `?Type` compact, pas de `else` inutile…).
+- Style : ruleset `@Symfony` + règles de `server/config/checkers/php-cs-fixer.php` (imports triés, `?Type` compact, pas de `else` inutile…).
 - PHPStan **niveau max** + `strict-rules` + `phpstan-doctrine` + `phpstan-symfony` + `deprecation-rules`. Toute nouvelle erreur est corrigée, pas ignorée ni ajoutée à une baseline.
 - **Comparaisons Yoda** : `null === $value`, `false === $isChecked`.
 - Fonctions natives préfixées d’un antislash : `\sprintf()`, `\array_map()`, `\str_starts_with()`.

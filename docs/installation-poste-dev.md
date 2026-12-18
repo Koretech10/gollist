@@ -494,3 +494,9 @@ La réponse est `{"status":"ok"}`.
 En développement, Caddy sert `https://localhost` avec un certificat qu’il émet lui-même et que le navigateur ne reconnaît pas (`curl -k` l’ignore de la même façon). Acceptez l’avertissement du navigateur pour ouvrir la documentation de l’API, `https://localhost/api/docs`.
 
 `make down` arrête les conteneurs ; les données de la base sont conservées. `make help` liste les autres commandes.
+
+Enfin, activez le hook du dépôt, qui vérifie chaque commit avant de l’enregistrer :
+
+```bash
+make hooks
+```

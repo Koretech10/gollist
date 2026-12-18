@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor up down
+.PHONY: help doctor hooks up down server-check server-fix
 
 help: ## Liste les commandes disponibles
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -10,13 +10,26 @@ help: ## Liste les commandes disponibles
 doctor: ## Vérifie le poste de développement (outils, versions, réglages)
 	@bash scripts/doctor.sh
 
+hooks: ## Active le hook pre-commit du dépôt (.githooks/)
+	@git config core.hooksPath .githooks
+	@echo 'Hook pre-commit activé.'
+
 # Les fichiers d’exploitation sont dans ops/ : la surcharge de développement
 # s’ajoute explicitement au fichier principal.
 DOCKER_COMPOSE = docker compose --file ops/compose.yaml --file ops/compose.override.yaml
 
-# Composer tourne dans un conteneur jetable, avec l’utilisateur du poste :
-# les fichiers créés dans server/ lui appartiennent.
-COMPOSER = $(DOCKER_COMPOSE) run --rm --no-deps --user "$$(id -u):$$(id -g)" --env HOME=/tmp php composer
+# Les outils PHP tournent dans un conteneur jetable, avec l’utilisateur du
+# poste : les fichiers créés ou modifiés dans server/ lui appartiennent.
+PHP_RUN = $(DOCKER_COMPOSE) run --rm --user "$$(id -u):$$(id -g)" --env HOME=/tmp
+COMPOSER = $(PHP_RUN) --no-deps php composer
+
+# Style, analyse statique (sur le conteneur de dev compilé), puis tests sur
+# la base de test, créée au besoin.
+SERVER_CHECKS = vendor/bin/php-cs-fixer check --config=config/checkers/php-cs-fixer.php --diff \
+	&& bin/console cache:warmup --quiet \
+	&& vendor/bin/phpstan analyse --configuration=config/checkers/phpstan.neon --no-progress --memory-limit=512M \
+	&& bin/console doctrine:database:create --env=test --if-not-exists --quiet \
+	&& vendor/bin/phpunit --configuration=config/checkers/phpunit.xml
 
 up: server/vendor/autoload.php ## Installe les dépendances PHP, construit et démarre les conteneurs
 	@$(DOCKER_COMPOSE) up --build --wait
@@ -29,3 +42,9 @@ server/vendor/autoload.php: server/composer.json server/composer.lock
 
 down: ## Arrête les conteneurs (les données de la base sont conservées)
 	@$(DOCKER_COMPOSE) down
+
+server-check: server/vendor/autoload.php ## Vérifie le serveur : style, PHPStan, tests
+	@$(PHP_RUN) php sh -c '$(SERVER_CHECKS)'
+
+server-fix: server/vendor/autoload.php ## Corrige le style du serveur (PHP-CS-Fixer)
+	@$(PHP_RUN) --no-deps php vendor/bin/php-cs-fixer fix --config=config/checkers/php-cs-fixer.php
