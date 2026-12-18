@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
-foreach (\glob(\dirname(__DIR__).'/var/cache/prod/*.preload.php') ?: [] as $file) {
-    require $file;
+$preloadFiles = \glob(\dirname(__DIR__).'/var/cache/prod/*.preload.php');
+
+if (false !== $preloadFiles) {
+    foreach ($preloadFiles as $preloadFile) {
+        require $preloadFile;
+    }
 }
