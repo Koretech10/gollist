@@ -5,6 +5,7 @@ Ce fichier est lu au début de chaque session. Il fixe les règles de travail et
 - Le **cahier des charges** (`docs/cahier-des-charges.md`) décrit *quoi* construire ; ce fichier décrit *comment*. En cas de contradiction, **le cahier des charges fait foi** : signaler la contradiction et corriger ce fichier.
 - Avant d’implémenter une fonction, relire la section du cahier des charges qui la décrit (références F01 à F17).
 - Les points listés en fin de fichier (« Décisions ouvertes ») ne sont **pas** tranchés : poser la question avant d’en choisir un.
+- Tant que `server/` et `client/` n’existent pas, la structure du §2 et les configurations citées (`.php-cs-fixer.dist.php`, `.editorconfig`…) décrivent la **cible**, pas l’existant.
 
 ---
 
@@ -12,8 +13,8 @@ Ce fichier est lu au début de chaque session. Il fixe les règles de travail et
 
 Gollist est une application de listes de courses auto-hébergée pour un foyer, qui remplace OneNote.
 
-- **Client** : une seule base de code Flutter pour l’application Android (native, sans WebView) et la PWA desktop. Base locale SQLite via drift sur les deux.
-- **Serveur** : Symfony + Doctrine + PostgreSQL, hub Mercure pour le temps réel, déployé par Docker Compose.
+- **Client** (`client/`) : une seule base de code Flutter pour l’application Android (native, sans WebView) et la PWA desktop. Base locale SQLite via drift sur les deux.
+- **Serveur** (`server/`) : Symfony + Doctrine + PostgreSQL, hub Mercure pour le temps réel, déployé par Docker Compose.
 - **Synchronisation** : local-first, par opérations unitaires sur des champs, résolution « le plus récent gagne » par horodatage hybride (HLC).
 
 Invariants à ne jamais enfreindre, quel que soit le code touché :
@@ -33,12 +34,14 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ```
 /
 ├── CLAUDE.md
+├── Makefile                     # commandes de développement courantes (`make help`)
+├── .githooks/pre-commit         # vérifications avant commit (voir §3)
 ├── compose.yaml                 # Docker Compose : PHP, PostgreSQL, Mercure, proxy inverse
 ├── .env.dist                    # l’unique fichier de configuration de l’instance
 ├── docs/
 │   └── cahier-des-charges.md
 ├── server/                      # Symfony (voir §7)
-├── app/                         # Flutter, Android + PWA (voir §8)
+├── client/                      # Flutter, Android + PWA (voir §8)
 │   └── assets/help/             # aide intégrée, en Markdown, en français
 └── shared/
     └── sync-scenarios/          # cas JSON exécutés par les tests PHP ET Dart (voir §9.3)
@@ -46,32 +49,26 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 
 ---
 
-## 3. Commandes à lancer avant chaque commit
+## 3. Commandes et vérifications avant commit
 
-Un commit dont une de ces commandes échoue n’est pas conforme. Ne lancer que le côté touché par le commit, sauf s’il modifie `shared/`, auquel cas les deux.
+Les commandes récurrentes sont regroupées dans le `Makefile` racine (`make help` les liste). Toujours passer par lui plutôt que de retaper les commandes : c’est la seule source.
 
-**Serveur** (depuis `server/`, dans le conteneur PHP) :
+| Cible | Effet |
+|---|---|
+| `make hooks` | Active le hook pre-commit du dépôt (une fois après le clonage) |
+| `make server-check` | PHP-CS-Fixer (vérification), PHPStan, PHPUnit, dans le conteneur `php` |
+| `make server-fix` | Corrige le style PHP |
+| `make client-gen` | Régénère les fichiers drift (`build_runner`) après une modification de table |
+| `make client-check` | `dart format` (vérification), `flutter analyze --fatal-infos`, `flutter test` |
+| `make client-fix` | Formate le code Dart |
+| `make client-coverage` | Tests avec couverture des branches (objectif 100 % sur la grammaire et la normalisation, voir §9.2) |
+| `make check` | Les deux côtés |
 
-```bash
-vendor/bin/php-cs-fixer fix --dry-run --diff
-vendor/bin/phpstan analyse
-bin/phpunit
-```
+Lancer un seul test : `docker compose exec php bin/phpunit --filter testNomDuTest` côté serveur, `cd client && flutter test test/chemin/du_test.dart --plain-name "nom du test"` côté client.
 
-**Application** (depuis `app/`) :
+Le hook `.githooks/pre-commit` lance `make server-check` si le commit touche `server/`, `make client-check` s’il touche `client/`, et les deux s’il touche `shared/`. Il s’applique aussi aux commits manuels. Un commit refusé par le hook n’est pas conforme : corriger, **jamais** contourner avec `--no-verify`.
 
-```bash
-dart run build_runner build --delete-conflicting-outputs   # si une table drift ou un fichier généré est concerné
-dart format --output=none --set-exit-if-changed .
-flutter analyze --fatal-infos
-flutter test
-```
-
-Couverture des branches de la grammaire et de la normalisation (objectif 100 %, voir §9.2) :
-
-```bash
-dart run coverage:test_with_coverage --branch-coverage
-```
+Le hook vérifie l’arbre de travail, pas seulement les fichiers indexés : éviter de commiter avec des modifications non indexées du même côté, qui fausseraient le résultat.
 
 ---
 
@@ -81,28 +78,44 @@ Le code est généré à 99 % par l’IA et relu par un humain : chaque commit d
 
 ### 4.1 Périmètre d’un changement
 
-- Un commit = **un seul changement logique**.
+- Un commit = **un seul changement logique**. Deux corrections indépendantes font deux commits.
+- Commiter tôt et souvent, par petits pas qui passent chacun les vérifications, plutôt qu’un gros commit en fin de travail.
 - Changement de comportement d’un côté, refactorisation ou reformatage de l’autre : **jamais dans le même commit**.
 - Aucune modification « au passage » du code voisin. Un problème repéré hors du périmètre est **signalé**, pas corrigé.
 - Le code compile, l’analyse statique passe et les tests réussissent **à chaque commit**, pas seulement en fin de série.
 - Les fichiers générés (`*.g.dart`, etc.) sont commités dans le même commit que la source qui les produit.
 - Toute modification de l’interprétation des lignes ou de la fusion d’articles arrive **avec les cas de test qui la couvrent**, dans le même commit. Un commit qui fait baisser la couverture de la grammaire ou de la normalisation est refusé.
-- Toute modification d’un comportement visible par l’utilisateur **met à jour l’aide intégrée** (`app/assets/help/`) dans le même commit.
+- Toute modification d’un comportement visible par l’utilisateur **met à jour l’aide intégrée** (`client/assets/help/`) dans le même commit.
 - Une correction de bug commence par le cas de test qui le reproduit.
 
 ### 4.2 Messages de commit
 
-Convention **Conventional Commits** : type en anglais, description en français, à l’infinitif, sans majuscule initiale ni point final. Le corps explique **pourquoi**, pas seulement quoi, et cite la référence du cahier des charges quand il y en a une.
+Convention **Conventional Commits** : type en anglais, description en français.
 
 ```
-feat(sync): détecter l'écrasement d'un champ par une opération concurrente
+<type>(<portée>): <description>
 
-Le serveur compare previousHlc à l'horodatage de la valeur qu'il détient :
-s'ils diffèrent et que l'auteur n'est pas le même, les deux modifications
-sont concurrentes et l'auteur perdant doit être notifié (F08).
+<corps facultatif>
+
+<pied facultatif>
 ```
 
-- Types : `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `style`.
+- **Ligne de sujet** : à l’infinitif (équivalent français de l’impératif : « ajouter », pas « ajouté » ni « ajoute »), en minuscules, sans point final ni ponctuation superflue. Viser **50 caractères**, type et portée compris ; 72 au maximum.
+- **Ligne vide** entre le sujet et le corps, et entre le corps et le pied.
+- **Corps** : explique **ce qui change et pourquoi**, et cite la référence du cahier des charges quand il y en a une. Il ne s’omet que si le sujet suffit (coquille, reformatage). Lignes coupées à **72 caractères**.
+- **Pied** : références éventuelles (`Refs: F08`).
+
+```
+feat(sync): détecter les écrasements concurrents
+
+Le serveur compare previousHlc à l'horodatage de la valeur qu'il
+détient : s'ils diffèrent et que l'auteur n'est pas le même, les deux
+modifications sont concurrentes et l'auteur perdant doit être notifié.
+
+Refs: F08
+```
+
+- Types : `feat` (fonction pour l’utilisateur), `fix` (correction pour l’utilisateur), `refactor` (code de production sans changement de comportement), `perf`, `test` (tests seuls), `docs`, `style` (formatage seul), `build` (configuration de build, outillage, dépendances), `ci`, `chore` (maintenance courante : `.gitignore`, Makefile…). Une correction du build est un `build`, pas un `fix`.
 - Portées usuelles : `sync`, `parser`, `merge`, `editor`, `undo`, `lists`, `templates`, `auth`, `help`, `pwa`, `android`, `api`, `db`, `docker`. En ajouter une seulement si aucune ne convient.
 
 ### 4.3 Ce qui demande validation avant d’agir
@@ -118,6 +131,7 @@ sont concurrentes et l'auteur perdant doit être notifié (F08).
 
 - Aucun commit direct sur la branche principale : une branche par fonction ou correction, relue par un humain.
 - Ne pas pousser sans demande ; ne jamais réécrire un historique déjà poussé.
+- Ne jamais contourner le hook pre-commit (`--no-verify`).
 
 ---
 
@@ -183,6 +197,10 @@ Rares, en français, pour expliquer le **pourquoi** (règle métier, contrainte,
 - Toute dépendance qui contacte un service extérieur est exclue : analytics, rapports de plantage, notifications push, polices ou ressources chargées depuis un CDN.
 - Ne jamais journaliser un mot de passe, un jeton ou un lien d’invitation.
 
+### 5.8 Lisible par un développeur PHP
+
+Le relecteur est développeur PHP. Le code, surtout côté Dart, doit se comprendre sans connaître les idiomes avancés du langage : à choisir entre une écriture concise et une écriture explicite, prendre l’explicite. Les règles concrètes côté Dart sont au §8.2.
+
 ---
 
 ## 6. Synchronisation : règles communes aux deux côtés
@@ -200,6 +218,8 @@ Rares, en français, pour expliquer le **pourquoi** (règle métier, contrainte,
 ---
 
 ## 7. Serveur : PHP / Symfony
+
+Ces règles sont volontairement nombreuses pendant la construction. Une fois la V1 terminée, les relire et **retirer celles qui n’ont servi à rien** (jamais appliquées, ou redondantes avec PHPStan et PHP-CS-Fixer).
 
 ### 7.1 Socle
 
@@ -381,34 +401,62 @@ Nommage des bus injectés :
 - Modèles immuables (`copyWith`) ; `sealed class` + `switch` exhaustif pour les familles de types (opérations, résultats). Pas de `default` sur un `switch` exhaustif, pour que le compilateur signale un nouveau cas.
 - Paramètres nommés dès qu’il y a plus de deux paramètres ou un booléen.
 
-### 8.2 Organisation de `lib/`
+### 8.2 Lisibilité pour un développeur PHP
+
+Application du §5.8 au Dart :
+
+- Types déclarés sur toutes les signatures publiques et les propriétés ; l’inférence (`final`) seulement pour une variable locale dont le type se lit à droite du `=`.
+- `async` / `await` plutôt que `.then()`. Les `Stream` se limitent aux requêtes observées de drift et à l’abonnement Mercure.
+- Une boucle `for` ou un `if` plutôt qu’une chaîne de plus de deux `map` / `where` / `fold`, ou qu’un ternaire imbriqué. Les `if` et `for` dans les listes de widgets restent permis (usage normal de Flutter).
+- Pas de cascade `..` hors des constructions d’objets simples ; pas de méthode d’extension, de surcharge d’opérateur (sauf `==` et `hashCode`), de mixin (sauf ceux imposés par Flutter) ni de `late` sans nécessité justifiée.
+- Constructeurs nommés pour les fabriques (`Operation.fromJson()`), comme les constructeurs statiques nommés en PHP.
+- Pas de génération de code hors drift sans validation (pas de `freezed`, `json_serializable`…) : `copyWith`, `fromJson` et `toJson` s’écrivent à la main.
+
+### 8.3 Organisation de `lib/`
+
+Même découpage que le serveur (§7.2), quand il a un sens côté client :
 
 ```
 lib/
-├── core/          # HLC, générateur d’ULID, horloge : Dart pur
-├── parsing/       # grammaire d’interprétation des lignes, normalisation des désignations : Dart pur
-├── merge/         # détection et cumul des doublons : Dart pur
-├── sync/          # file d’opérations, envoi, rattrapage, réconciliation, règles de résolution
-├── data/          # base drift : tables, DAO, migrations du schéma local
-└── features/      # écrans et widgets par fonction : lists, editor, templates, auth, help, onboarding…
+├── domain/
+│   ├── sync/                 # opérations, HLC, file d’opérations, rattrapage, réconciliation
+│   │   ├── entity/           # tables drift (équivalent des entités Doctrine)
+│   │   ├── enum/
+│   │   ├── command/          # actions de l’utilisateur : classes immuables
+│   │   ├── command_handler/  # écrivent l’état local et l’opération (§8.5)
+│   │   ├── exception/
+│   │   ├── clock/            # Dart pur : HLC, horloge, générateur d’ULID
+│   │   └── resolver/         # Dart pur : règles de résolution (scénarios partagés)
+│   ├── shopping_list/        # listes, catégories, articles ; mêmes sous-dossiers, plus :
+│   │   ├── parsing/          # Dart pur : grammaire F14, normalisation des désignations
+│   │   └── merge/            # Dart pur : détection et cumul des doublons F15
+│   ├── template/
+│   └── user/
+├── repository/<domaine>/     # requêtes drift (équivalent des repositories Doctrine)
+├── database/                 # base drift : déclaration, migrations du schéma local
+├── api/                      # transport : client HTTP, abonnement Mercure
+└── ui/<domaine>/             # écrans et widgets (rôle des contrôleurs) ; plus help/ et onboarding/
 ```
 
-`core/`, `parsing/` et `merge/` n’importent **ni Flutter ni drift** : ils se testent avec `dart test`, sans moteur graphique. `sync/` ne dépend de drift et du réseau qu’à travers des interfaces, pour être testé avec des implémentations factices.
+- Pas de bus côté client : l’écran appelle directement le handler injecté, qui expose une seule méthode `call()`.
+- Nommage des commandes, handlers et exceptions identique au §7.3 (`CheckItemCommand`, `CheckItemCommandHandler`, `UnknownSyncFieldException`) ; noms de fichiers en `snake_case`.
+- `clock/`, `resolver/`, `parsing/` et `merge/` n’importent **ni Flutter ni drift** : ils ne manipulent que des valeurs. Le reste de `sync/` ne dépend de drift et du réseau qu’à travers des interfaces, pour être testé avec des implémentations factices.
+- Tous les tests se lancent avec `flutter test`, y compris ceux du Dart pur.
 
-### 8.3 Nommage
+### 8.4 Nommage
 
 - Fichiers en `snake_case.dart`, une classe publique principale par fichier, nommée comme le fichier.
 - Types en `PascalCase`, membres, constantes et valeurs d’enum en `lowerCamelCase` (convention Dart, pas de `UPPER_SNAKE_CASE`).
 - Les valeurs envoyées au serveur sont déclarées explicitement (§6) : ne jamais sérialiser avec `.name` ou `runtimeType`.
 
-### 8.4 Base locale (drift)
+### 8.5 Base locale (drift)
 
 - Les tables reprennent les entités du serveur et leurs champs de synchronisation (`hlc`, `deletedAt`).
 - L’interface lit la base par des requêtes observées (`watch`) et ne garde pas de copie parallèle de l’état.
 - Toute écriture issue d’une action de l’utilisateur passe par un point d’entrée unique qui écrit l’état local et ajoute l’opération à la file **dans la même transaction**.
 - Toute modification du schéma local incrémente `schemaVersion` et ajoute une étape de migration testée. Une migration ne perd jamais la file d’opérations.
 
-### 8.5 Grammaire d’interprétation (F14) et fusion (F15)
+### 8.6 Grammaire d’interprétation (F14) et fusion (F15)
 
 - Fonctions pures et déterministes : même saisie, même résultat, sur tout appareil.
 - Aucune dépendance à la locale de l’appareil ni à `intl` pour le format de sortie : virgule décimale, espace avant l’unité et passage au kilo ou au litre sont codés dans la grammaire.
@@ -417,7 +465,7 @@ lib/
 - La désignation n’est jamais modifiée (accord, accents, casse restent ceux de la saisie).
 - Le texte tapé est conservé pour que l’annulation (F13) le restitue.
 
-### 8.6 Interface
+### 8.7 Interface
 
 - Libellés en français, en dur dans les widgets, avec la typographie du §5.4.
 - Zones tactiles d’au moins 48 dp, utilisable à une main, thèmes clair et sombre.
@@ -425,7 +473,7 @@ lib/
 - Aucune bulle d’aide ne s’ouvre sans action de l’utilisateur.
 - Widgets courts : extraire un widget dès qu’un `build` devient difficile à relire.
 
-### 8.7 PWA et Android
+### 8.8 PWA et Android
 
 - Aucune ressource chargée hors de l’instance : moteur de rendu servi localement (`flutter build web --no-web-resources-cdn`), polices embarquées en assets. Vérifier l’onglet réseau du navigateur après chaque changement de dépendance ou de configuration de build.
 - Budget : moins de 5 Mo compressés au premier chargement, mesuré à chaque version (voir le cahier des charges pour la conduite à tenir en cas de dépassement).
