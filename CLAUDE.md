@@ -6,7 +6,7 @@ Ce fichier est lu au début de chaque session. Il fixe les règles de travail et
 - Avant d’implémenter une fonction, relire la section du cahier des charges qui la décrit (références F01 à F17).
 - L’ordre de développement, découpé en lots et en PR, est dans `docs/plan-de-developpement.md`.
 - Les points listés au §10 (« Décisions ouvertes ») ne sont **pas** tranchés : poser la question avant d’en choisir un.
-- Tant que `server/` et `client/` n’existent pas, la structure du §2 et les configurations citées (`.php-cs-fixer.dist.php`, `.editorconfig`…) décrivent la **cible**, pas l’existant.
+- La structure du §2 et les configurations citées (`Makefile`, hook, `.php-cs-fixer.dist.php`, `.editorconfig`…) décrivent la **cible** : un élément n’existe qu’une fois ajouté par la PR du plan qui l’introduit.
 
 ---
 

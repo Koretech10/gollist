@@ -1,6 +1,6 @@
 # Gollist — Plan de développement
 
-Ce plan découpe la feuille de route du cahier des charges en lots, puis chaque lot en PR. Il suit l’ordre du cahier des charges : d’abord un **prototype de synchronisation** sur Android (lots 0 à 3), puis la **V1** (lots 4 à 9).
+Ce plan découpe la feuille de route du cahier des charges en lots, puis chaque lot en PR. Il suit l’ordre du cahier des charges : d’abord un **prototype de synchronisation** sur Android (lots 0 à 3), puis la **V1** (lots 4 à 8, jusqu’au jalon V1), complétée par les fonctions souhaitables (lot 9).
 
 Règles de découpage :
 
@@ -15,7 +15,7 @@ Règles de découpage :
 
 ## Lot 0 — Poste de développement et socle
 
-Objectif : depuis un poste **vierge**, un développeur sait ce qui lui manque, l’installe en suivant des instructions précises, puis `make up`, `make check` et le lancement de l’application sur un émulateur ou un téléphone fonctionnent.
+Objectif : depuis un poste **vierge**, un développeur sait ce qui lui manque, l’installe en suivant des instructions précises, puis `make up`, `make server-check`, `make client-check` et le lancement de l’application sur un émulateur ou un téléphone fonctionnent.
 
 Hypothèses : Linux de la famille Debian/Ubuntu (dont Zorin OS) pour les instructions détaillées ; sur une autre distribution, le diagnostic fonctionne et renvoie vers la documentation officielle de chaque outil. Seuls un shell `bash` et `git` (pour cloner le dépôt) sont supposés présents. PHP, Composer et PostgreSQL ne s’installent **pas** sur le poste : ils tournent dans les conteneurs.
 
@@ -35,10 +35,10 @@ Outils vérifiés, avec leur version minimale :
 | PR | Contenu | Comment tester |
 |---|---|---|
 | 0.1 | `docs/installation.md` : parcours d’installation dans l’ordre, depuis un poste vierge, une section par outil du tableau ci-dessus (commandes pour Debian/Ubuntu, liens officiels pour les autres systèmes), puis création d’un émulateur Android 10+ et activation du débogage USB sur un téléphone. | Suivre la doc sur un poste ou une machine virtuelle vierge. |
-| 0.2 | `scripts/doctor.sh`, et `Makefile` avec ses deux premières cibles, `help` et `doctor` : détecte chaque outil, sa version et son réglage (groupes, `PATH`, licences), affiche ✓ ou ✗, et pour chaque ✗ la commande à lancer ou la section de `docs/installation.md` à suivre. N’installe rien et n’utilise jamais `sudo`. Lançable sans `make`, puisque `make` peut lui-même manquer. Code de sortie non nul s’il manque un outil indispensable. Termine par `flutter doctor` quand Flutter est présent. | Sur le poste actuel : le diagnostic correspond à la réalité. Avec un `PATH` réduit (`env PATH=/usr/bin:/bin scripts/doctor.sh`) : Flutter et Docker sont signalés absents, avec leurs instructions. |
+| 0.2 | `scripts/doctor.sh`, et `Makefile` avec ses deux premières cibles, `help` et `doctor` : détecte chaque outil, sa version et son réglage (groupes, `PATH`, licences), affiche ✓ ou ✗, et pour chaque ✗ la commande à lancer ou la section de `docs/installation.md` à suivre. N’installe rien et n’utilise jamais `sudo`. Lançable sans `make`, puisque `make` peut lui-même manquer. Code de sortie non nul s’il manque un outil indispensable. Termine par `flutter doctor` quand Flutter est présent. | Sur le poste actuel : le diagnostic correspond à la réalité. Avec un `PATH` qui exclut Flutter et Docker : les deux sont signalés absents, avec leurs instructions. |
 | 0.3 | `compose.yaml` : conteneur `php` FrankenPHP (modèle Docker officiel de Symfony) et PostgreSQL, qui lisent `server/.env` puis `server/.env.local` par `env_file`. Squelette Symfony dans `server/`, `server/.env` complet avec valeurs par défaut, `server/.env.local` ignoré par Git. Route `GET /api/health`. Cibles `make up` et `make down`. | Sans `.env.local`, `make up` puis `curl -k https://localhost/api/health` renvoie `{"status":"ok"}` ; un mot de passe changé dans `.env.local` est pris en compte par PostgreSQL et Symfony. |
 | 0.4 | Outillage qualité serveur : PHPStan niveau max et extensions, `.php-cs-fixer.dist.php`, PHPUnit, `.editorconfig`. Un premier test fonctionnel sur `/api/health`. Cibles `make server-check` et `make server-fix` ; hook pre-commit (`.githooks/pre-commit`, `make hooks`) qui lance `make server-check` quand un commit touche `server/`. | `make server-check` passe ; un style volontairement cassé dans `server/` fait échouer le commit. |
-| 0.5 | Squelette Flutter dans `client/` (Android et web), version de Flutter fixée (contrainte du `pubspec.yaml`, vérifiée par `make doctor`), `analysis_options.yaml` strict, `minSdk` 29, thèmes clair et sombre, écran d’accueil « Gollist ». Cibles `make client-check` et `make client-fix` ; le hook lance `make client-check` quand un commit touche `client/`. | `make client-check` passe ; `flutter run` affiche l’écran sur l’émulateur et sur le téléphone. |
+| 0.5 | Squelette Flutter dans `client/` (Android et web), version de Flutter fixée (contrainte du `pubspec.yaml`), dont la vérification est ajoutée à `make doctor`, `analysis_options.yaml` strict, `minSdk` 29, thèmes clair et sombre, écran d’accueil « Gollist ». Cibles `make client-check` et `make client-fix` ; le hook lance `make client-check` quand un commit touche `client/`. | `make client-check` passe ; `flutter run` affiche l’écran sur l’émulateur et sur le téléphone. |
 | 0.6 | Riverpod et drift : base locale vide (`schemaVersion` 1), injection par providers, test de migration vide. Cible `make client-gen` (génération drift). | `make client-check` ; l’application démarre toujours. |
 
 Dépendances prévues : Symfony (squelette, `symfony/uid`, `symfony/clock`, Doctrine, `symfony/mercure-bundle`), PHPStan et ses extensions, PHP-CS-Fixer, PHPUnit ; `flutter_riverpod`, `drift`, `drift_flutter`, `build_runner`, `drift_dev`.
