@@ -132,7 +132,7 @@ Tests : l’interprétation est couverte par des tests unitaires exhaustifs, éc
 
 ### Fusion de deux articles
 
-La liste propose de fusionner deux articles quand ils désignent le même produit ; en dehors des doublons strictement identiques créés hors ligne (voir les règles de résolution automatique), elle ne fusionne jamais sans accord.
+La liste propose de fusionner deux articles quand ils désignent le même produit ; elle ne fusionne jamais sans accord, y compris pour des doublons identiques créés hors ligne.
 
 - **Détection** : à la validation d’une ligne, l’application cherche dans la même liste un article non coché dont la désignation, c’est-à-dire le texte qui suit les quantités, est identique une fois normalisée (casse, accents, espaces, pluriel simple en s ou x). Exemple : `500 g carottes` et `1 kg carottes`.
 - **Proposition** : un bandeau discret sous la ligne propose « Fusionner avec 1 kg carottes ? ». Il ne bloque pas la saisie ; l’ignorer ou le refuser garde les deux articles.
@@ -202,7 +202,7 @@ OneNote synchronise des pages entières : deux modifications de la même page en
 | Deux appareils modifient deux champs différents du même article (ex. libellé et cochage) | Les deux modifications s’appliquent |
 | Deux appareils modifient le même champ du même article | La modification la plus récente gagne (horodatage hybride, résistant aux horloges mal réglées) ; l’auteur de la modification écrasée est notifié |
 | Un appareil modifie un article qu’un autre a supprimé hors ligne | La suppression gagne ; la modification perdue apparaît dans l’historique et son auteur est notifié |
-| Deux appareils ajoutent hors ligne le même article dans la même liste | Fusion automatique si les libellés normalisés sont identiques et que les deux sont non cochés ; sinon les deux articles sont conservés |
+| Deux appareils ajoutent hors ligne le même article dans la même liste | Les deux articles sont conservés, même si leurs libellés sont identiques ; aucune fusion automatique |
 | Réordonnancement concurrent des catégories | Ordre fractionnaire : chaque déplacement s’applique, sans permutation globale |
 
 Aucune de ces situations n’affiche de boîte de dialogue ni ne demande d’arbitrage à l’utilisateur.

@@ -473,5 +473,8 @@ Ne rien trancher seul : poser la question, puis mettre à jour ce fichier une fo
 2. **Représentation des positions fractionnaires** (catégories, articles, listes) : chaîne d’indexation fractionnaire ou nombre.
 3. **Jetons de session** : jeton opaque stocké haché en base ou JWT avec liste de révocation ; transmission par en-tête ou par cookie (un cookie impose une protection CSRF).
 4. **Gestion d’état Flutter** (Riverpod, Bloc, autre).
-5. **Fusion automatique des doublons créés hors ligne** : cette règle de résolution compare des libellés normalisés, alors que le serveur « n’interprète rien ». Décider où elle s’exécute ; si c’est en PHP, la normalisation y est dupliquée et couverte par les scénarios partagés.
-6. **Proxy inverse** HTTPS du `compose.yaml`.
+5. **Proxy inverse** HTTPS du `compose.yaml`.
+
+## 11. Décisions prises
+
+- **Doublons créés hors ligne** (2026-12-18) : deux articles ajoutés hors ligne sur deux appareils sont **toujours conservés tous les deux**, même avec un libellé identique. Aucune fusion automatique : le serveur n’a donc pas besoin de normaliser les libellés, et la normalisation reste uniquement en Dart.
