@@ -16,6 +16,7 @@
         "symfony/yaml": "8.2.*"
     },
     "require-dev": {
+        "symfony/web-profiler-bundle": "8.2.*"
     },
     "config": {
         "allow-plugins": {
