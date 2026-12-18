@@ -71,6 +71,9 @@ Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dan
 | `make doctor` | Vérifie le poste de développement : outils, versions et réglages, avec pour chaque manque la commande à lancer ou la section de `docs/installation-poste-dev.md` à suivre. Lançable sans `make` : `bash scripts/doctor.sh`. |
 | `make up` | Installe les dépendances PHP si `composer.json` ou `composer.lock` a changé (Composer tourne dans un conteneur jetable, avec l’utilisateur du poste), puis construit et démarre les conteneurs (`php`, `database`) et attend qu’ils soient prêts. Le serveur répond sur `https://localhost`. Le conteneur `php` n’installe jamais rien lui-même. |
 | `make down` | Arrête les conteneurs. Les données de la base sont conservées. |
+| `make hooks` | Active le hook pre-commit du dépôt (`git config core.hooksPath .githooks`). À lancer une fois après le clonage. |
+| `make server-check` | Vérifie le serveur, dans un conteneur jetable : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max), tests (PHPUnit, sur la base de test créée au besoin). Lancé par le hook quand un commit touche `server/`. |
+| `make server-fix` | Corrige le style du serveur (PHP-CS-Fixer). |
 
 ---
 

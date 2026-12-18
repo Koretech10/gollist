@@ -1,0 +1,17 @@
+#!/bin/sh
+# Vérifications avant commit (CLAUDE.md §3) : seul le côté touché par le
+# commit est vérifié. Activé par « make hooks ».
+#
+# Les vérifications portent sur les fichiers du dossier de travail, y compris
+# les modifications pas encore indexées.
+
+set -e
+
+# --no-renames : un fichier déplacé apparaît sous son ancien et son nouveau
+# chemin, pour qu'un déplacement hors de server/ soit vérifié.
+staged_files="$(git diff --cached --name-only --no-renames)"
+
+if printf '%s\n' "$staged_files" | grep -q '^server/'; then
+    echo 'Commit touchant server/ : make server-check'
+    make --no-print-directory server-check
+fi
