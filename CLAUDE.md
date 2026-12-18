@@ -4,7 +4,7 @@ Ce fichier est lu au début de chaque session. Il fixe les règles de travail et
 
 - Le **cahier des charges** (`docs/cahier-des-charges.md`) décrit *quoi* construire ; ce fichier décrit *comment*. En cas de contradiction, **le cahier des charges fait foi** : signaler la contradiction et corriger ce fichier.
 - Avant d’implémenter une fonction, relire la section du cahier des charges qui la décrit (références F01 à F17).
-- Les points listés en fin de fichier (« Décisions ouvertes ») ne sont **pas** tranchés : poser la question avant d’en choisir un.
+- Les points listés au §10 (« Décisions ouvertes ») ne sont **pas** tranchés : poser la question avant d’en choisir un.
 - Tant que `server/` et `client/` n’existent pas, la structure du §2 et les configurations citées (`.php-cs-fixer.dist.php`, `.editorconfig`…) décrivent la **cible**, pas l’existant.
 
 ---
@@ -66,7 +66,7 @@ Les commandes récurrentes sont regroupées dans le `Makefile` racine (`make hel
 
 Lancer un seul test : `docker compose exec php bin/phpunit --filter testNomDuTest` côté serveur, `cd client && flutter test test/chemin/du_test.dart --plain-name "nom du test"` côté client.
 
-Le hook `.githooks/pre-commit` lance `make server-check` si le commit touche `server/`, `make client-check` s’il touche `client/`, et les deux s’il touche `shared/`. Il s’applique aussi aux commits manuels. Un commit refusé par le hook n’est pas conforme : corriger, **jamais** contourner avec `--no-verify`.
+Le hook `.githooks/pre-commit` lance `make server-check` si le commit touche `server/`, `make client-check` s’il touche `client/`, et les deux s’il touche `shared/`. Il s’applique aussi aux commits manuels. Les vérifications du serveur tournent dans le conteneur `php` : les conteneurs doivent être démarrés (`make up`). Un commit refusé par le hook n’est pas conforme : corriger, **jamais** contourner avec `--no-verify`.
 
 Le hook vérifie l’arbre de travail, pas seulement les fichiers indexés : éviter de commiter avec des modifications non indexées du même côté, qui fausseraient le résultat.
 
@@ -116,7 +116,7 @@ Refs: F08
 ```
 
 - Types : `feat` (fonction pour l’utilisateur), `fix` (correction pour l’utilisateur), `refactor` (code de production sans changement de comportement), `perf`, `test` (tests seuls), `docs`, `style` (formatage seul), `build` (configuration de build, outillage, dépendances), `ci`, `chore` (maintenance courante : `.gitignore`, Makefile…). Une correction du build est un `build`, pas un `fix`.
-- Portées usuelles : `sync`, `parser`, `merge`, `editor`, `undo`, `lists`, `templates`, `auth`, `help`, `pwa`, `android`, `api`, `db`, `docker`. En ajouter une seulement si aucune ne convient.
+- Portées usuelles : `sync`, `parsing`, `merge`, `editor`, `undo`, `lists`, `templates`, `auth`, `help`, `pwa`, `android`, `api`, `db`, `docker`. En ajouter une seulement si aucune ne convient.
 
 ### 4.3 Ce qui demande validation avant d’agir
 
@@ -451,9 +451,9 @@ lib/
 
 ### 8.5 Base locale (drift)
 
-- Les tables reprennent les entités du serveur et leurs champs de synchronisation (`hlc`, `deletedAt`).
+- Les tables reprennent les entités du serveur et leurs champs de synchronisation (une colonne `<champ>Hlc` par champ synchronisé, `deletedAt`, voir §11).
 - L’interface lit la base par des requêtes observées (`watch`) et ne garde pas de copie parallèle de l’état.
-- Toute écriture issue d’une action de l’utilisateur passe par un point d’entrée unique qui écrit l’état local et ajoute l’opération à la file **dans la même transaction**.
+- Les handlers de commande n’écrivent jamais directement dans les tables synchronisées : ils passent tous par un même service de `domain/sync/`, qui écrit l’état local et ajoute l’opération à la file **dans la même transaction**.
 - Toute modification du schéma local incrémente `schemaVersion` et ajoute une étape de migration testée. Une migration ne perd jamais la file d’opérations.
 
 ### 8.6 Grammaire d’interprétation (F14) et fusion (F15)
@@ -501,7 +501,7 @@ lib/
 
 - Un fichier JSON par scénario : état initial, opérations par appareil avec leur ordre d’arrivée, état final attendu, notifications d’écrasement attendues.
 - Exécutés par PHPUnit **et** par `flutter test` : une même entrée doit produire le même résultat des deux côtés.
-- Couvrent au minimum chaque ligne du tableau « Règles de résolution automatique » du cahier des charges, la fusion d’articles et les cas de notification.
+- Couvrent au minimum chaque ligne du tableau « Règles de résolution automatique » du cahier des charges, la synchronisation d’une fusion d’articles (modification du libellé conservé et suppression de l’autre, face à des modifications concurrentes) et les cas de notification. La détection et le cumul des doublons, exécutés uniquement en Dart, ont leurs propres tests côté client.
 
 ### 9.4 Côté PHP
 
@@ -521,6 +521,7 @@ Aucune pour l’instant.
 
 ## 11. Décisions prises
 
+- **Doublons créés hors ligne** (2026-12-18) : deux articles ajoutés hors ligne sur deux appareils sont **toujours conservés tous les deux**, même avec un libellé identique. Aucune fusion automatique : le serveur n’a donc pas besoin de normaliser les libellés, et la normalisation reste uniquement en Dart.
 - **Horodatage par champ** (2026-12-18) : une colonne par champ synchronisé, nommée `<champ>_hlc` en base (`label_hlc`, `is_checked_hlc`) et `<champ>Hlc` dans le code (`labelHlc`), côté PostgreSQL comme côté drift. La liste blanche des champs synchronisables (§6) et ces colonnes vont toujours ensemble : ajouter un champ synchronisé ajoute sa colonne `_hlc`.
 - **Positions** (2026-12-18) : chaînes d’indexation fractionnaire (caractères ASCII alphanumériques), pour les listes, catégories, articles et leurs équivalents de modèle. Seul le client génère les clés, par une implémentation unique dans `domain/sync/`. Le serveur les stocke et les trie sans les interpréter, dans l’ordre binaire (`COLLATE "C"` dans PostgreSQL), comme `String.compareTo()` en Dart. À position égale, l’`id` départage.
 - **Jetons de session** (2026-12-18) : jeton opaque aléatoire, stocké **haché** en base (la valeur en clair n’est connue que du client), révoqué en supprimant sa ligne. Transmis dans l’en-tête `Authorization: Bearer`, sur Android comme dans la PWA : pas de cookie, donc pas de protection CSRF à prévoir. Conséquences :
@@ -528,5 +529,3 @@ Aucune pour l’instant.
   - le jeton est stocké sur l’appareil ; il n’est jamais placé dans une URL ni journalisé.
 - **Gestion d’état Flutter** (2026-12-18) : Riverpod, **sans génération de code** (§8.2). Il sert surtout à injecter les handlers, repositories et services dans les écrans (rôle du conteneur de services de Symfony) et à exposer les requêtes drift observées.
 - **Serveur web et proxy inverse** (2026-12-18) : FrankenPHP, un seul conteneur `php` qui réunit Caddy (HTTPS), PHP et le hub Mercure intégré, sur la base du modèle Docker officiel de Symfony. Caddy sert aussi les fichiers de la PWA et l’APK.
-
-- **Doublons créés hors ligne** (2026-12-18) : deux articles ajoutés hors ligne sur deux appareils sont **toujours conservés tous les deux**, même avec un libellé identique. Aucune fusion automatique : le serveur n’a donc pas besoin de normaliser les libellés, et la normalisation reste uniquement en Dart.
