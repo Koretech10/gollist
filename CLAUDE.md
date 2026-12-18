@@ -87,6 +87,7 @@ Le code est généré à 99 % par l’IA et relu par un humain : chaque commit d
 - Les fichiers générés (`*.g.dart`, etc.) sont commités dans le même commit que la source qui les produit.
 - Toute modification de l’interprétation des lignes ou de la fusion d’articles arrive **avec les cas de test qui la couvrent**, dans le même commit. Un commit qui fait baisser la couverture de la grammaire ou de la normalisation est refusé.
 - Toute modification d’un comportement visible par l’utilisateur **met à jour l’aide intégrée** (`client/assets/help/`) dans le même commit. Cette règle s’applique à partir du lot 8 du plan, qui crée l’aide ; avant, l’aide n’existe pas et n’est pas mise à jour.
+- Le dernier commit d’une PR passe sa ligne du plan (`docs/plan-de-developpement.md`) à `✅ Faite` dans la colonne Avancement, et met à jour la description de la PR dans le plan si elle a changé en cours de route.
 - Une correction de bug commence par le cas de test qui le reproduit.
 
 ### 4.2 Messages de commit
