@@ -38,11 +38,12 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ├── Makefile                     # commandes de développement courantes (`make help`)
 ├── .githooks/pre-commit         # vérifications avant commit (voir §3)
 ├── compose.yaml                 # Docker Compose : FrankenPHP (service `php` : PHP, Caddy, Mercure), PostgreSQL
-├── .env.dist                    # l’unique fichier de configuration de l’instance
 ├── docs/
 │   ├── cahier-des-charges.md
 │   └── plan-de-developpement.md
 ├── server/                      # Symfony (voir §7)
+│   ├── .env                     # toutes les variables, avec leurs valeurs par défaut (commité)
+│   └── .env.local               # valeurs de l’instance : l’unique fichier à remplir (ignoré par Git)
 ├── client/                      # Flutter, Android + PWA (voir §8)
 │   └── assets/help/             # aide intégrée, en Markdown, en français
 └── shared/
@@ -87,7 +88,7 @@ Le code est généré à 99 % par l’IA et relu par un humain : chaque commit d
 - Le code compile, l’analyse statique passe et les tests réussissent **à chaque commit**, pas seulement en fin de série.
 - Les fichiers générés (`*.g.dart`, etc.) sont commités dans le même commit que la source qui les produit.
 - Toute modification de l’interprétation des lignes ou de la fusion d’articles arrive **avec les cas de test qui la couvrent**, dans le même commit. Un commit qui fait baisser la couverture de la grammaire ou de la normalisation est refusé.
-- Toute modification d’un comportement visible par l’utilisateur **met à jour l’aide intégrée** (`client/assets/help/`) dans le même commit.
+- Toute modification d’un comportement visible par l’utilisateur **met à jour l’aide intégrée** (`client/assets/help/`) dans le même commit. Cette règle s’applique à partir du lot 8 du plan, qui crée l’aide ; avant, l’aide n’existe pas et n’est pas mise à jour.
 - Une correction de bug commence par le cas de test qui le reproduit.
 
 ### 4.2 Messages de commit
@@ -122,7 +123,7 @@ Refs: F08
 
 ### 4.3 Ce qui demande validation avant d’agir
 
-- Ajouter une dépendance (Composer ou pub).
+- Ajouter une dépendance (Composer ou pub). Elle peut être proposée au sein d’une PR, dont la description la justifie : la relecture de la PR vaut validation.
 - Modifier le format des opérations, de l’API ou des messages Mercure (le « protocole »).
 - Modifier une règle de résolution des conflits ou de notification d’écrasement.
 - Modifier le schéma d’une entité synchronisée (serveur ou base locale).
@@ -530,4 +531,7 @@ Aucune pour l’instant.
   - l’abonnement Mercure envoie lui aussi son jeton d’abonnement par en-tête. Dans la PWA, l’`EventSource` du navigateur ne le permet pas : le flux SSE doit être lu par `fetch` en streaming ;
   - le jeton est stocké sur l’appareil ; il n’est jamais placé dans une URL ni journalisé.
 - **Gestion d’état Flutter** (2026-12-18) : Riverpod, **sans génération de code** (§8.2). Il sert surtout à injecter les handlers, repositories et services dans les écrans (rôle du conteneur de services de Symfony) et à exposer les requêtes drift observées.
-- **Serveur web et proxy inverse** (2026-12-18) : FrankenPHP, un seul conteneur `php` qui réunit Caddy (HTTPS), PHP et le hub Mercure intégré, sur la base du modèle Docker officiel de Symfony. Caddy sert aussi les fichiers de la PWA et l’APK.
+- **Serveur web et proxy inverse** (2026-12-18) : FrankenPHP, un seul conteneur `php` qui réunit Caddy (HTTPS), PHP et le hub Mercure intégré, sur la base du modèle Docker officiel de Symfony. Caddy sert aussi les fichiers de la PWA et l’APK. Le serveur d’hébergement n’a pas de proxy inverse existant : FrankenPHP occupe directement les ports 80 et 443.
+- **Configuration de l’instance** (2026-12-18) : `server/.env`, commité, déclare **toutes** les variables avec une valeur par défaut sans secret ; une variable ajoutée au code est ajoutée à ce fichier, commentée. `server/.env.local`, ignoré par Git, contient les valeurs de l’instance (domaine, mots de passe, clés Mercure) : c’est le seul fichier à remplir. Il n’y a pas de `.env` à la racine. Les conteneurs qui lisent aussi ces variables (Caddy et Mercure, PostgreSQL) les reçoivent par `env_file` dans `compose.yaml` (`server/.env` puis `server/.env.local`) : les valeurs y restent donc littérales, sans référence `${…}` entre variables. Le client Flutter n’a aucun fichier `.env` et n’embarque aucun secret.
+- **Aide intégrée** (2026-12-18) : rédigée au lot 8 du plan, pour toutes les fonctions livrées jusque-là (voir §4.1).
+- **Appareils de test** (2026-12-18) : émulateur Android ou téléphone réel en débogage USB.
