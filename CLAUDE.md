@@ -451,6 +451,8 @@ Même découpage que le serveur (§7.2), quand il a un sens côté client :
 
 ```
 lib/
+├── main.dart                 # point d’entrée : lance GollistApp
+├── gollist_app.dart          # racine de l’application : thèmes, écran d’accueil
 ├── domain/
 │   ├── sync/                 # opérations, HLC, file d’opérations, rattrapage, réconciliation
 │   │   ├── entity/           # tables drift (équivalent des entités Doctrine)
@@ -468,7 +470,7 @@ lib/
 ├── repository/<domaine>/     # requêtes drift (équivalent des repositories Doctrine)
 ├── database/                 # base drift : déclaration, migrations du schéma local
 ├── api/                      # transport : client HTTP, abonnement Mercure
-└── ui/<domaine>/             # écrans et widgets (rôle des contrôleurs) ; plus help/ et onboarding/
+└── ui/<domaine>/             # écrans et widgets (rôle des contrôleurs) ; plus core/ (thème, écrans transversaux), help/ et onboarding/
 ```
 
 - Pas de bus côté client : l’écran appelle directement le handler injecté, qui expose une seule méthode `call()`.
