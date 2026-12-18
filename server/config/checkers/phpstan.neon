@@ -1,0 +1,19 @@
+# Analyse statique du serveur (CLAUDE.md §7.1) : niveau max, sans baseline.
+# Les extensions (strict-rules, doctrine, symfony, deprecation-rules) sont
+# chargées par phpstan/extension-installer. Les chemins sont relatifs à ce
+# fichier.
+parameters:
+    level: max
+    tmpDir: ../../var/cache/phpstan
+    paths:
+        - ../../bin/
+        - ../../config/
+        - ../../public/
+        - ../../src/
+        - ../../tests/
+    excludePaths:
+        # Généré par Symfony.
+        - ../../config/reference.php
+    symfony:
+        # Conteneur de dev, compilé par « bin/console cache:warmup » avant l’analyse.
+        containerXmlPath: ../../var/cache/dev/App_KernelDevDebugContainer.xml

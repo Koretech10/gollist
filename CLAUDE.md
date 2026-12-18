@@ -6,7 +6,7 @@ Ce fichier est lu au début de chaque session. Il fixe les règles de travail et
 - Avant d’implémenter une fonction, relire la section du cahier des charges qui la décrit (références F01 à F17).
 - L’ordre de développement, découpé en lots et en PR, est dans `docs/plan-de-developpement.md`.
 - Les points listés au §10 (« Décisions ouvertes ») ne sont **pas** tranchés : poser la question avant d’en choisir un.
-- La structure du §2 et les configurations citées (`Makefile`, hook, `.php-cs-fixer.dist.php`, `.editorconfig`…) décrivent la **cible** : un élément n’existe qu’une fois ajouté par la PR du plan qui l’introduit.
+- La structure du §2 et les configurations citées (`Makefile`, hook, `server/config/checkers/`, `.editorconfig`…) décrivent la **cible** : un élément n’existe qu’une fois ajouté par la PR du plan qui l’introduit.
 
 ---
 
@@ -54,6 +54,8 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ```
 
 Tout fichier d’exploitation (Dockerfile, fichiers compose, configuration de FrankenPHP, de Caddy ou de PHP, point d’entrée des conteneurs, déploiement) vit dans `ops/`. `server/` et `client/` ne contiennent que le code des applications et leur configuration. Les fichiers compose étant dans `ops/`, `docker compose` se lance par le `Makefile`, qui lui passe ces fichiers.
+
+Les configurations des outils de vérification (*checkers*, *linters* et tests) vivent dans `server/config/checkers/` : `php-cs-fixer.php`, `phpstan.neon`, `phpunit.xml`, sans suffixe `.dist`. Leurs chemins sont relatifs à ce dossier, leurs caches vont dans `var/cache/`, ignoré par Git, et le `Makefile` leur passe ce fichier de configuration. Font exception les fichiers qu’un outil ne cherche qu’à un endroit précis : `.editorconfig` à la racine du dépôt, que les éditeurs cherchent en remontant les dossiers.
 
 ---
 
@@ -236,7 +238,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 
 - PHP 8.3 minimum (constantes typées).
 - Chaque fichier commence par `declare(strict_types=1);`.
-- Style : ruleset `@Symfony` + règles de `.php-cs-fixer.dist.php` (imports triés, `?Type` compact, pas de `else` inutile…).
+- Style : ruleset `@Symfony` + règles de `server/config/checkers/php-cs-fixer.php` (imports triés, `?Type` compact, pas de `else` inutile…).
 - PHPStan **niveau max** + `strict-rules` + `phpstan-doctrine` + `phpstan-symfony` + `deprecation-rules`. Toute nouvelle erreur est corrigée, pas ignorée ni ajoutée à une baseline.
 - **Comparaisons Yoda** : `null === $value`, `false === $isChecked`.
 - Fonctions natives préfixées d’un antislash : `\sprintf()`, `\array_map()`, `\str_starts_with()`.
