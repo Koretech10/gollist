@@ -129,7 +129,7 @@ Refs: F08
 
 ### 4.4 Git
 
-- Aucun commit direct sur la branche principale : une branche par fonction ou correction, relue par un humain.
+- Aucun commit direct sur la branche principale `main` : une branche par fonction ou correction, relue par un humain.
 - Ne pas pousser sans demande ; ne jamais réécrire un historique déjà poussé.
 - Ne jamais contourner le hook pre-commit (`--no-verify`).
 
