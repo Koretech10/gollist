@@ -293,7 +293,7 @@ flutter --version
 flutter doctor
 ```
 
-`flutter --version` indique `channel stable`. Si `flutter doctor` ne trouve pas Android Studio, indiquez-lui son emplacement :
+`flutter --version` indique `channel stable`, et une version au moins égale à celle qu’exige le client (contrainte `flutter` de `client/pubspec.yaml`, vérifiée par `make doctor`) ; sinon, `flutter upgrade` la met à jour. Si `flutter doctor` ne trouve pas Android Studio, indiquez-lui son emplacement :
 
 ```bash
 flutter config --android-studio-dir="$HOME/android-studio"
