@@ -100,13 +100,13 @@ Convention **Conventional Commits** : type en anglais, description en français.
 <pied facultatif>
 ```
 
-- **Ligne de sujet** : à l’infinitif (équivalent français de l’impératif : « ajouter », pas « ajouté » ni « ajoute »), en minuscules, sans point final ni ponctuation superflue. Viser **50 caractères**, type et portée compris ; 72 au maximum.
+- **Ligne de sujet** : au présent de l’indicatif, troisième personne du singulier (« ajoute », pas « ajouter » ni « ajouté »), en minuscules, sans point final ni ponctuation superflue. Viser **50 caractères**, type et portée compris ; 72 au maximum.
 - **Ligne vide** entre le sujet et le corps, et entre le corps et le pied.
 - **Corps** : explique **ce qui change et pourquoi**, et cite la référence du cahier des charges quand il y en a une. Il ne s’omet que si le sujet suffit (coquille, reformatage). Lignes coupées à **72 caractères**.
 - **Pied** : références éventuelles (`Refs: F08`).
 
 ```
-feat(sync): détecter les écrasements concurrents
+feat(sync): détecte les écrasements concurrents
 
 Le serveur compare previousHlc à l'horodatage de la valeur qu'il
 détient : s'ils diffèrent et que l'auteur n'est pas le même, les deux

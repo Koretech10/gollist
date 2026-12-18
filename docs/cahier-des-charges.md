@@ -347,9 +347,9 @@ Le code est généré à 99 % par une IA et relu par un humain : chaque commit d
 Exemples :
 
 ```
-feat(sync): détecter l'écrasement d'un champ par une opération concurrente
-fix(editor): conserver le curseur après la suppression d'une ligne vide
-refactor(sync): extraire le calcul de l'horodatage hybride
+feat(sync): détecte l'écrasement d'un champ par une opération concurrente
+fix(editor): conserve le curseur après la suppression d'une ligne vide
+refactor(sync): extrait le calcul de l'horodatage hybride
 ```
 
 ### Revue et outillage
