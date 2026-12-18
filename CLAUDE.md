@@ -58,7 +58,10 @@ Les commandes récurrentes sont regroupées dans un `Makefile` racine (`make hel
 
 Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dans la PR où elle fonctionne (voir `docs/plan-de-developpement.md`, lot 0).
 
-Aucune commande n’existe encore.
+| Commande | Rôle |
+|---|---|
+| `make help` | Liste les commandes disponibles (commande par défaut de `make`). |
+| `make doctor` | Vérifie le poste de développement : outils, versions et réglages, avec pour chaque manque la commande à lancer ou la section de `docs/installation-poste-dev.md` à suivre. Lançable sans `make` : `bash scripts/doctor.sh`. |
 
 ---
 
