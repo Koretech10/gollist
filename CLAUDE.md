@@ -36,7 +36,7 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ├── CLAUDE.md
 ├── Makefile                     # commandes de développement courantes (`make help`)
 ├── .githooks/pre-commit         # vérifications avant commit (voir §3)
-├── compose.yaml                 # Docker Compose : PHP, PostgreSQL, Mercure, proxy inverse
+├── compose.yaml                 # Docker Compose : FrankenPHP (service `php` : PHP, Caddy, Mercure), PostgreSQL
 ├── .env.dist                    # l’unique fichier de configuration de l’instance
 ├── docs/
 │   └── cahier-des-charges.md
@@ -517,12 +517,16 @@ lib/
 
 Ne rien trancher seul : poser la question, puis mettre à jour ce fichier une fois la décision prise.
 
-1. **Stockage du `hlc` par champ** : une colonne par champ synchronisé, ou un objet JSON par entité.
-2. **Représentation des positions fractionnaires** (catégories, articles, listes) : chaîne d’indexation fractionnaire ou nombre.
-3. **Jetons de session** : jeton opaque stocké haché en base ou JWT avec liste de révocation ; transmission par en-tête ou par cookie (un cookie impose une protection CSRF).
-4. **Gestion d’état Flutter** (Riverpod, Bloc, autre).
-5. **Proxy inverse** HTTPS du `compose.yaml`.
+Aucune pour l’instant.
 
 ## 11. Décisions prises
+
+- **Horodatage par champ** (2026-12-18) : une colonne par champ synchronisé, nommée `<champ>_hlc` en base (`label_hlc`, `is_checked_hlc`) et `<champ>Hlc` dans le code (`labelHlc`), côté PostgreSQL comme côté drift. La liste blanche des champs synchronisables (§6) et ces colonnes vont toujours ensemble : ajouter un champ synchronisé ajoute sa colonne `_hlc`.
+- **Positions** (2026-12-18) : chaînes d’indexation fractionnaire (caractères ASCII alphanumériques), pour les listes, catégories, articles et leurs équivalents de modèle. Seul le client génère les clés, par une implémentation unique dans `domain/sync/`. Le serveur les stocke et les trie sans les interpréter, dans l’ordre binaire (`COLLATE "C"` dans PostgreSQL), comme `String.compareTo()` en Dart. À position égale, l’`id` départage.
+- **Jetons de session** (2026-12-18) : jeton opaque aléatoire, stocké **haché** en base (la valeur en clair n’est connue que du client), révoqué en supprimant sa ligne. Transmis dans l’en-tête `Authorization: Bearer`, sur Android comme dans la PWA : pas de cookie, donc pas de protection CSRF à prévoir. Conséquences :
+  - l’abonnement Mercure envoie lui aussi son jeton d’abonnement par en-tête. Dans la PWA, l’`EventSource` du navigateur ne le permet pas : le flux SSE doit être lu par `fetch` en streaming ;
+  - le jeton est stocké sur l’appareil ; il n’est jamais placé dans une URL ni journalisé.
+- **Gestion d’état Flutter** (2026-12-18) : Riverpod, **sans génération de code** (§8.2). Il sert surtout à injecter les handlers, repositories et services dans les écrans (rôle du conteneur de services de Symfony) et à exposer les requêtes drift observées.
+- **Serveur web et proxy inverse** (2026-12-18) : FrankenPHP, un seul conteneur `php` qui réunit Caddy (HTTPS), PHP et le hub Mercure intégré, sur la base du modèle Docker officiel de Symfony. Caddy sert aussi les fichiers de la PWA et l’APK.
 
 - **Doublons créés hors ligne** (2026-12-18) : deux articles ajoutés hors ligne sur deux appareils sont **toujours conservés tous les deux**, même avec un libellé identique. Aucune fusion automatique : le serveur n’a donc pas besoin de normaliser les libellés, et la normalisation reste uniquement en Dart.
