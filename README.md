@@ -39,7 +39,7 @@ L’interface est en français uniquement. iOS n’est pas prévu.
 
 ## Développement
 
-Le code est écrit en grande partie par une IA et relu par un humain. Les règles de travail et de codage sont dans [`CLAUDE.md`](CLAUDE.md). Les instructions d’installation du poste de développement arriveront avec le premier lot du plan.
+Le code est écrit en grande partie par une IA et relu par un humain. Les règles de travail et de codage sont dans [`CLAUDE.md`](CLAUDE.md). L’installation du poste de développement est décrite dans [`docs/installation-poste-dev.md`](docs/installation-poste-dev.md).
 
 Le projet n’accepte pas de contributions extérieures pour le moment.
 
