@@ -36,15 +36,21 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 /
 ├── CLAUDE.md
 ├── Makefile                     # commandes de développement courantes (`make help`)
+├── .editorconfig                # formatage des fichiers (voir §5.5)
 ├── .githooks/pre-commit         # vérifications avant commit (voir §3)
+├── scripts/
+│   └── doctor.sh                # diagnostic du poste de développement (`make doctor`)
 ├── ops/                         # exploitation : tout ce qui construit ou fait tourner les conteneurs
 │   ├── compose.yaml             # Docker Compose : FrankenPHP (service `php` : PHP, Caddy, Mercure), PostgreSQL
 │   ├── compose.override.yaml    # surcharge de développement (ajoutée par le Makefile)
 │   └── php/                     # image FrankenPHP : Dockerfile, Caddyfile, configuration PHP, point d’entrée
 ├── docs/
 │   ├── cahier-des-charges.md
+│   ├── installation-poste-dev.md
 │   └── plan-de-developpement.md
 ├── server/                      # Symfony (voir §7)
+│   ├── config/checkers/         # configurations de PHP-CS-Fixer, PHPStan et PHPUnit (voir plus bas)
+│   ├── tests/                   # PHPUnit, en miroir de src/ (voir §9.4)
 │   ├── .env                     # toutes les variables, avec leurs valeurs par défaut (commité)
 │   └── .env.local               # valeurs de l’instance : l’unique fichier à remplir (ignoré par Git)
 ├── client/                      # Flutter, Android + PWA (voir §8)
@@ -239,7 +245,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 
 ### 7.1 Socle
 
-- PHP 8.3 minimum (constantes typées).
+- PHP 8.5, la version de l’image (exigée par `composer.json`).
 - Chaque fichier commence par `declare(strict_types=1);`.
 - Style : ruleset `@Symfony` + règles de `server/config/checkers/php-cs-fixer.php` (imports triés, `?Type` compact, pas de `else` inutile…).
 - PHPStan **niveau max** + `strict-rules` + `phpstan-doctrine` + `phpstan-symfony` + `deprecation-rules`. Toute nouvelle erreur est corrigée, pas ignorée ni ajoutée à une baseline.
