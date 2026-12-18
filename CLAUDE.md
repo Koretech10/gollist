@@ -4,6 +4,7 @@ Ce fichier est lu au début de chaque session. Il fixe les règles de travail et
 
 - Le **cahier des charges** (`docs/cahier-des-charges.md`) décrit *quoi* construire ; ce fichier décrit *comment*. En cas de contradiction, **le cahier des charges fait foi** : signaler la contradiction et corriger ce fichier.
 - Avant d’implémenter une fonction, relire la section du cahier des charges qui la décrit (références F01 à F17).
+- L’ordre de développement, découpé en lots et en PR, est dans `docs/plan-de-developpement.md`.
 - Les points listés au §10 (« Décisions ouvertes ») ne sont **pas** tranchés : poser la question avant d’en choisir un.
 - Tant que `server/` et `client/` n’existent pas, la structure du §2 et les configurations citées (`.php-cs-fixer.dist.php`, `.editorconfig`…) décrivent la **cible**, pas l’existant.
 
@@ -39,7 +40,8 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ├── compose.yaml                 # Docker Compose : FrankenPHP (service `php` : PHP, Caddy, Mercure), PostgreSQL
 ├── .env.dist                    # l’unique fichier de configuration de l’instance
 ├── docs/
-│   └── cahier-des-charges.md
+│   ├── cahier-des-charges.md
+│   └── plan-de-developpement.md
 ├── server/                      # Symfony (voir §7)
 ├── client/                      # Flutter, Android + PWA (voir §8)
 │   └── assets/help/             # aide intégrée, en Markdown, en français

@@ -1,0 +1,178 @@
+# Gollist — Plan de développement
+
+Ce plan découpe la feuille de route du cahier des charges en lots, puis chaque lot en PR. Il suit l’ordre du cahier des charges : d’abord un **prototype de synchronisation** sur Android (lots 0 à 3), puis la **V1** (lots 4 à 9).
+
+Règles de découpage :
+
+- Une PR = un objectif vérifiable, relisible en une séance (de l’ordre de 300 lignes hors fichiers générés). Elle peut contenir plusieurs commits, chacun conforme à CLAUDE.md.
+- Chaque PR indique **comment la tester** : commande, test automatisé ou manipulation dans l’application.
+- Une dépendance est validée dans la PR qui l’introduit (CLAUDE.md §4.3) : la PR la justifie, et la relecture vaut validation. Les dépendances indiquées par lot sont des prévisions.
+- L’aide intégrée est rédigée au lot 8, pour tout ce qui existe alors. Avant le lot 8, les PR ne la mettent pas à jour ; ensuite, toute PR qui change un comportement visible la met à jour (CLAUDE.md §4.1).
+- Les manipulations « sur deux appareils » se font sur des émulateurs, des téléphones en débogage USB, ou un de chaque.
+
+---
+
+## Lot 0 — Poste de développement et socle
+
+Objectif : `make up`, `make check` et le lancement de l’application sur un émulateur ou un téléphone fonctionnent sur un poste où seul Android Studio est installé.
+
+État du poste constaté : Android Studio et son SDK Android sont présents, ainsi que `git`, `make`, `curl` et Google Chrome. **Flutter et Docker manquent** ; `adb` existe dans le SDK mais n’est pas dans le `PATH`. PHP, Composer et PostgreSQL ne s’installent **pas** sur le poste : ils tournent dans les conteneurs.
+
+| PR | Contenu | Comment tester |
+|---|---|---|
+| 0.1 | `docs/installation.md` : Docker Engine et plugin Compose, Flutter (archive officielle ou plugin Flutter d’Android Studio), ajout de Flutter et des outils du SDK au `PATH`, licences Android, émulateur Android 10+, débogage USB d’un téléphone (règles udev). Cible `make doctor` qui vérifie chaque outil et sa version. | Suivre la doc sur le poste ; `make doctor` passe au vert ; `adb devices` liste l’émulateur et le téléphone. |
+| 0.2 | `compose.yaml` : conteneur `php` FrankenPHP (modèle Docker officiel de Symfony) et PostgreSQL, qui lisent `server/.env` puis `server/.env.local` par `env_file`. Squelette Symfony dans `server/`, `server/.env` complet avec valeurs par défaut, `server/.env.local` ignoré par Git. Route `GET /api/health`. Cibles `make up` / `down`. | Sans `.env.local`, `make up` puis `curl -k https://localhost/api/health` renvoie `{"status":"ok"}` ; un mot de passe changé dans `.env.local` est pris en compte par PostgreSQL et Symfony. |
+| 0.3 | Outillage qualité serveur : PHPStan niveau max et extensions, `.php-cs-fixer.dist.php`, PHPUnit, `.editorconfig`. Un premier test fonctionnel sur `/api/health`. | `make server-check` passe ; casser volontairement le style fait échouer le hook. |
+| 0.4 | Squelette Flutter dans `client/` (Android et web), `analysis_options.yaml` strict, `minSdk` 29, organisation `lib/` du §8.3, thèmes clair et sombre, écran d’accueil « Gollist ». | `make client-check` passe ; `flutter run` affiche l’écran sur l’émulateur et sur le téléphone. |
+| 0.5 | Riverpod et drift : base locale vide (`schemaVersion` 1), injection par providers, test de migration vide. | `make client-check` ; l’application démarre toujours. |
+
+Dépendances prévues : Symfony (squelette, `symfony/uid`, `symfony/clock`, Doctrine, `symfony/mercure-bundle`), PHPStan et ses extensions, PHP-CS-Fixer, PHPUnit ; `flutter_riverpod`, `drift`, `drift_flutter`, `build_runner`, `drift_dev`.
+
+---
+
+## Lot 1 — Cœur de la synchronisation, sans réseau ni interface
+
+Objectif : les règles de résolution existent en PHP et en Dart, et les scénarios partagés prouvent qu’elles donnent le même résultat. Tout est en code pur, testé sans base ni réseau.
+
+| PR | Contenu | Comment tester |
+|---|---|---|
+| 1.1 | Dart : horloge injectable, générateur d’ULID, `HybridLogicalClock` (génération, réception d’une horloge distante, format fixe, comparaison). | Tests unitaires : ordre alphabétique = ordre chronologique, horloge locale en retard, compteur. |
+| 1.2 | PHP : même `HybridLogicalClock` sur `ClockInterface`. Format des scénarios partagés (`shared/sync-scenarios/`) et lecteurs PHPUnit et Dart, avec les scénarios HLC. | `make check` : les mêmes fichiers JSON passent des deux côtés. |
+| 1.3 | Résolveur par champ (PHP et Dart) : modifications d’articles différents, de champs différents, du même champ (« le plus récent gagne »). Scénarios correspondants. | Scénarios partagés des trois premières lignes du tableau « Règles de résolution automatique ». |
+| 1.4 | Détection des écrasements (`previousHlc`) et notifications attendues dans les scénarios ; cocher deux fois le même article ne notifie pas. | Scénarios d’écrasement, des deux côtés. |
+| 1.5 | Suppressions : pierre tombale, « la suppression gagne », modification d’une entité supprimée refusée et notifiée, une modification ne crée jamais d’entité. Doublons créés hors ligne conservés. | Scénarios de suppression et de doublons, des deux côtés. |
+| 1.6 | Dart : indexation fractionnaire (génération d’une clé entre deux clés, en tête, en fin), tri identique à `COLLATE "C"`. | Tests unitaires, dont 1 000 insertions successives au même endroit. |
+
+---
+
+## Lot 2 — Serveur de synchronisation
+
+Objectif : deux clients peuvent, avec `curl`, s’authentifier, envoyer des opérations, rattraper celles des autres et les recevoir en direct par Mercure.
+
+| PR | Contenu | Comment tester |
+|---|---|---|
+| 2.1 | Entité `User` (table `app_user`), migration, commande `app:user:create` (création de l’administrateur). | Test de la commande ; `bin/console app:user:create` dans le conteneur crée un compte. |
+| 2.2 | Connexion par identifiant et mot de passe : jeton opaque haché en base, authentificateur `Bearer`, déconnexion, `UserChecker`. | Tests fonctionnels : connexion, mauvais mot de passe, jeton révoqué, compte inactif. Recette `curl` dans la PR. |
+| 2.3 | Entités `ShoppingList`, `Category`, `Item` avec une colonne `_hlc` par champ, `deletedAt`, positions en chaînes `COLLATE "C"`. Migration relue. | Migration appliquée sur une base vide ; tests du mapping. |
+| 2.4 | Entité `Operation` et `POST /api/operations` : validation, liste blanche des champs, auteur imposé, idempotence (unicité de l’`id`), numéro de séquence, création d’entités. | Tests fonctionnels : renvoyer deux fois le même lot ne produit qu’un effet ; champ inconnu rejeté ; auteur usurpé rejeté. |
+| 2.5 | Modifications et suppressions appliquées par le résolveur du lot 1 ; entité `Notification` créée pour l’auteur perdant. Les scénarios partagés s’exécutent aussi contre l’API. | Scénarios partagés rejoués de bout en bout via l’API. |
+| 2.6 | Rattrapage `GET /api/operations?since=` ; code de resynchronisation complète au-delà du journal conservé ; `GET /api/snapshot`. | Tests fonctionnels : rattrapage partiel, appareil trop ancien, instantané sans pierres tombales. |
+| 2.7 | Mercure : publication privée après enregistrement, émission du jeton d’abonnement par l’API, notifications publiées pour leur destinataire. | Deux terminaux : un `curl` abonné au hub reçoit l’opération envoyée par l’autre en moins d’une seconde. |
+
+---
+
+## Lot 3 — Client local-first et prototype Android
+
+Objectif : le **jalon prototype** du cahier des charges. Une liste, l’éditeur, le cochage, deux appareils Android et le serveur ; tous les scénarios hors ligne passent sans perte, et chaque écrasement produit la bonne notification.
+
+| PR | Contenu | Comment tester |
+|---|---|---|
+| 3.1 | Tables drift `ShoppingList`, `Category`, `Item` (colonnes `Hlc` par champ) et file d’opérations ; migration testée. | Tests de schéma et de migration. |
+| 3.2 | Service d’écriture locale (état + opération dans la même transaction) ; commandes et handlers créer, modifier le libellé, cocher, supprimer un article. | Tests avec une base drift en mémoire : une écriture interrompue ne laisse ni état sans opération, ni l’inverse. |
+| 3.3 | Écran de connexion (adresse de l’instance, identifiant, mot de passe), stockage sécurisé du jeton, session conservée. En build de debug, l’application fait confiance à l’autorité de certification locale de Caddy, pour joindre l’instance de dev en HTTPS. | Connexion à l’instance locale depuis un émulateur (`10.0.2.2`) et depuis un téléphone USB (`adb reverse tcp:443 tcp:443`) ; redémarrage de l’application sans reconnexion. |
+| 3.4 | Envoi de la file : au retour du réseau, à l’ouverture de l’application, avec reprise après coupure. Transport injecté. | Tests avec un transport factice : 1 000 opérations en attente envoyées sans perte ni doublon. |
+| 3.5 | Réception : rattrapage, application des opérations distantes, rejeu des opérations en attente par-dessus, enregistrement des écrasements. Le résolveur Dart du lot 1 est réutilisé. | Tests multi-appareils simulés (appareils et serveur factices, ordre d’arrivée contrôlé), sans `sleep`. |
+| 3.6 | Abonnement Mercure en flux SSE avec le jeton d’abonnement, reconnexion automatique. | Deux appareils : une opération envoyée par l’un arrive sur l’autre. |
+| 3.7 | Écran de la liste : catégories et articles depuis des requêtes observées, cochage avec style distinct et initiales (F05). | Deux appareils : cocher sur l’un apparaît sur l’autre en moins de 2 s. |
+| 3.8 | Édition façon éditeur de texte, partie 1 : modifier une ligne sur place, Entrée crée un article dessous, Entrée sur un titre crée un article en tête (F04). | Tests de widgets des gestes ; saisie sur un appareil. |
+| 3.9 | Édition, partie 2 : retour arrière sur une ligne vide, ligne quittée vide supprimée, envoi après validation ou courte pause. | Tests de widgets ; aucune ligne vide n’est synchronisée. |
+| 3.10 | Indicateur de synchronisation (synchronisé, en attente, hors ligne) (F10). | Mode avion : l’indicateur passe « hors ligne », puis « en attente » après une modification, puis « synchronisé » au retour du réseau. |
+| 3.11 | Notifications d’écrasement dans l’application, conservées jusqu’à lecture (F08). | Deux appareils hors ligne modifient le même article ; au retour du réseau, le perdant voit la notification. |
+| 3.12 | Resynchronisation complète côté client : instantané, rejeu des opérations en attente, abandon signalé de celles qui visent une entité supprimée. | Test simulé d’un appareil absent plus de 90 jours. |
+| 3.13 | `docs/recette/prototype.md` : protocole de recette manuelle sur deux appareils (chaque ligne du tableau de résolution, coupures pendant l’envoi). | Dérouler la recette : c’est le critère de passage du jalon prototype. |
+
+Dépendances prévues : client HTTP (`http`), stockage sécurisé du jeton (`flutter_secure_storage`), détection du retour du réseau (`connectivity_plus`, ou simple nouvelle tentative périodique sans dépendance).
+
+---
+
+## Lot 4 — Saisie : interprétation des lignes et annulation
+
+Objectif : F14 et F13, indispensables à la V1.
+
+| PR | Contenu | Comment tester |
+|---|---|---|
+| 4.1 | Catalogue des unités et contenants (orthographe de référence, singulier, pluriel) et lecture des quantités : nombres, virgule ou point, unités avec ou sans espace, casse, accents et pluriels ignorés. | Tests tabulaires, 100 % des branches (`make client-coverage`). |
+| 4.2 | Cumul dans une même famille, conversions, format français de sortie (virgule, passage au kilo ou au litre, accord du contenant), lignes laissées inchangées. Tous les exemples du cahier des charges. | Tests tabulaires, 100 % des branches. |
+| 4.3 | Interprétation à la validation d’une ligne (création et modification), sur l’appareil de l’auteur uniquement ; rien n’est enregistré si le texte ne change pas. | Saisir « 700g + 1kg carottes » : la ligne devient « 1,7 kg carottes » ; un autre appareil reçoit le résultat sans le réinterpréter. |
+| 4.4 | Annulation (F13), partie 1 : pile d’actions locales, `actionId`, retrait d’une action pas encore envoyée. | Tests : annuler hors ligne retire l’opération de la file. |
+| 4.5 | Annulation, partie 2 : opération inverse pour une action synchronisée, action multi-éléments annulée en une fois, cible supprimée signalée. Restitution du texte tapé avant interprétation. | Tests et manipulation : supprimer puis annuler, cocher puis annuler, interpréter puis annuler. |
+
+---
+
+## Lot 5 — Listes, catégories et modèles
+
+Objectif : F01, F02, F03 et F07.
+
+| PR | Contenu | Comment tester |
+|---|---|---|
+| 5.1 | Écran des listes : créer, renommer, archiver, supprimer (F01). | Deux appareils : chaque action se propage. |
+| 5.2 | Catégories : créer (ligne « Nouvelle catégorie »), renommer, supprimer, réordonner par indexation fractionnaire (F03). | Réordonnancement concurrent sur deux appareils hors ligne : les deux déplacements s’appliquent. |
+| 5.3 | Règles de « Sans catégorie » : affichage conditionnel, articles d’une catégorie supprimée déplacés en une seule action annulable. | Tests de chaque règle du cahier des charges (section « Précisions »). |
+| 5.4 | Serveur : entités `ListTemplate`, `TemplateCategory`, `TemplateItem`, migration, liste blanche des champs. | Tests fonctionnels et scénarios partagés sur les modèles. |
+| 5.5 | Client : tables des modèles et éditeur de modèle (même éditeur sans cases, interprétation des lignes) (F07). | Créer un modèle avec catégories et articles récurrents sur un appareil, le retrouver sur l’autre. |
+| 5.6 | Créer une liste vide ou depuis un modèle (F02) ; la liste devient indépendante du modèle. | Modifier le modèle après création ne change pas la liste. |
+
+---
+
+## Lot 6 — Comptes et invitations
+
+Objectif : gestion des comptes par l’administrateur, sans inscription libre.
+
+| PR | Contenu | Comment tester |
+|---|---|---|
+| 6.1 | API et écran d’administration : liste des comptes, création d’un compte. Accès réservé à `ROLE_ADMIN`. | Tests fonctionnels des droits ; création depuis l’application. |
+| 6.2 | Liens d’invitation à usage unique : génération par l’administrateur, écran de création de compte. | Un lien sert une fois, puis est refusé. |
+| 6.3 | Désactivation d’un compte : jetons invalidés, requêtes refusées, abonnements Mercure coupés. | Désactiver un compte connecté : son appareil est refusé à la requête suivante. |
+| 6.4 | Client : effacement des données locales quand le serveur signale un compte désactivé. | Manipulation sur un appareil après désactivation. |
+
+---
+
+## Lot 7 — PWA desktop
+
+Objectif : la même application dans un navigateur desktop, hors ligne comprise, servie par l’instance.
+
+| PR | Contenu | Comment tester |
+|---|---|---|
+| 7.1 | drift sur le web : SQLite WebAssembly et son worker servis par l’instance, demande de stockage persistant, message si le navigateur refuse. | `flutter run -d chrome` : la liste persiste après rechargement. |
+| 7.2 | Abonnement Mercure par `fetch` en streaming avec en-tête (l’`EventSource` du navigateur ne le permet pas). | Chrome et un appareil Android : les opérations circulent dans les deux sens. |
+| 7.3 | Disposition desktop et clavier : flèches haut et bas pour passer d’une ligne à l’autre. | Tests de widgets ; navigation au clavier dans Chrome. |
+| 7.4 | Build de production sans CDN (`--no-web-resources-cdn`), polices embarquées, service worker : fichiers à empreinte, nouvelle version activée au lancement suivant. Caddy sert la PWA. | Onglet réseau : aucune requête hors de l’instance ; mode hors ligne de Chrome : l’application s’ouvre. |
+| 7.5 | Mesure de la taille transférée au premier chargement (`make pwa-size`), comparée au budget de 5 Mo. | La cible affiche la taille ; un dépassement est documenté comme le prévoit le cahier des charges. |
+
+---
+
+## Lot 8 — Aide, exploitation et distribution
+
+Objectif : F16 complète et une instance installable. Jusqu’ici l’aide n’existe pas : ce lot la rédige pour toutes les fonctions livrées.
+
+| PR | Contenu | Comment tester |
+|---|---|---|
+| 8.1 | Page d’aide embarquée, consultable hors ligne, accessible depuis le menu ; rubriques édition d’une liste et articles cochés. | Mode avion : l’aide s’ouvre et s’affiche entièrement. |
+| 8.2 | Rubriques syntaxe `[quantité] désignation` avec ses exemples, modèles, indicateur de synchronisation, notifications d’écrasement. | Relecture du contenu face au cahier des charges ; chaque exemple donné correspond au comportement réel. |
+| 8.3 | Aide contextuelle : texte indicatif sur une ligne vide, liens « ? » vers la rubrique concernée. | Manipulation : aucune bulle ne s’ouvre sans action. |
+| 8.4 | Découverte au premier lancement : écrans courts, passables et revus depuis l’aide. | Premier lancement après effacement des données de l’application. |
+| 8.5 | Purge à 90 jours (`app:sync:purge`) des opérations et pierres tombales. | Tests avec une horloge injectée. |
+| 8.6 | Sauvegarde en une commande (`make backup`) et `docs/restauration.md`. | Sauvegarder, détruire la base, restaurer. |
+| 8.7 | Déploiement : compose de production où FrankenPHP occupe directement les ports 80 et 443 (pas de proxy inverse existant) avec un certificat Let’s Encrypt pour le nom de domaine de l’instance ; `docs/deploiement.md`. | Déployer sur le serveur ; l’instance répond en HTTPS avec un certificat valide. |
+| 8.8 | APK signé (clés hors dépôt) et servi par l’instance. | Installer l’APK téléchargé depuis l’instance sur un téléphone, sans passer par le débogage USB. |
+| 8.9 | Mesures non fonctionnelles : liste de 200 articles ouverte en moins de 1 s, cochage visible en moins de 100 ms, serveur limité à 1 vCPU et 1 Go. | Test de performance ; `docker compose` avec limites de ressources. |
+
+Dépendances prévues : rendu Markdown de l’aide.
+
+**Jalon V1** : fonctions indispensables et importantes livrées (F01 à F05, F07, F08, F10, F13, F14, F16).
+
+---
+
+## Lot 9 — Fonctions souhaitables
+
+Selon le temps disponible, dans l’ordre suggéré. Chaque PR met à jour l’aide.
+
+| PR | Fonction | Comment tester |
+|---|---|---|
+| 9.1 | F09 — Retirer d’un geste les articles cochés (une seule action annulable). | Retirer puis annuler. |
+| 9.2 | F06 — Glisser la poignée d’une ligne, y compris vers une autre catégorie. | Déplacements concurrents sur deux appareils. |
+| 9.3 | F17 — Créer un modèle depuis une liste. | La liste d’origine reste inchangée. |
+| 9.4 | F15, partie 1 — Normalisation des désignations et détection des doublons (100 % des branches). | Tests tabulaires. |
+| 9.5 | F15, partie 2 — Bandeau de fusion, cumul, unités incompatibles juxtaposées, annulation, rubrique d’aide. | Fusion puis annulation ; refus qui garde les deux articles. |
+| 9.6 | F12 — Historique d’une liste (90 derniers jours) depuis le journal d’opérations. | L’historique affiche qui, quoi, quand. |
+| 9.7 | F11 — Présence : signaler qu’un autre utilisateur consulte la même liste. | Deux appareils sur la même liste. |
