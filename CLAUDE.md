@@ -121,7 +121,8 @@ Refs: F08
 ### 4.4 Git
 
 - Aucun commit direct sur la branche principale `main` : une branche par fonction ou correction, relue par un humain.
-- Ne pas pousser sans demande ; ne jamais réécrire un historique déjà poussé.
+- **Jamais de `git push` automatique** : avant chaque push, demander explicitement l’accord de l’utilisateur, en nommant la branche et le dépôt distant, et attendre sa réponse. Un accord vaut pour un seul push ; un accord donné pour commiter, ou une demande de PR, n’autorise pas un push.
+- Ne jamais réécrire un historique déjà poussé.
 - Ne jamais contourner le hook pre-commit (`--no-verify`).
 
 ---
