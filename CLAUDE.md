@@ -199,7 +199,7 @@ Le format de sortie des quantités (`1,7 kg`) est défini par le cahier des char
 
 ### 5.5 Formatage
 
-- PHP : 4 espaces. Dart : 2 espaces (imposé par `dart format`). YAML, JSON, Markdown : 2 espaces. `Makefile` : tabulations.
+- PHP, YAML, JSON et les autres fichiers : 4 espaces, comme ce qu’écrivent Composer et les recettes Symfony. Dart : 2 espaces (imposé par `dart format`). Markdown : 2 espaces. `Makefile` : tabulations.
 - Fin de ligne LF, saut de ligne final, encodage UTF-8 (voir `.editorconfig`).
 
 ### 5.6 Commentaires
