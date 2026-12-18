@@ -121,6 +121,7 @@ Refs: F08
 ### 4.4 Git
 
 - Aucun commit direct sur la branche principale `main` : une branche par fonction ou correction, relue par un humain.
+- Le travail d’une PR commence **toujours** par la création de sa propre branche, partie de `main` à jour, avant le premier commit. Elle est nommée `<type>/<description-courte>` en kebab-case, avec les types du §4.2 (`docs/licence-readme`, `feat/sync-hlc`). Une branche ne sert qu’à une seule PR : on ne poursuit jamais une nouvelle PR sur la branche d’une précédente.
 - **Jamais de `git push` automatique** : avant chaque push, demander explicitement l’accord de l’utilisateur, en nommant la branche et le dépôt distant, et attendre sa réponse. Un accord vaut pour un seul push ; un accord donné pour commiter, ou une demande de PR, n’autorise pas un push.
 - Ne jamais réécrire un historique déjà poussé.
 - Ne jamais contourner le hook pre-commit (`--no-verify`).
