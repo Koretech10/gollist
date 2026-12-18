@@ -41,7 +41,7 @@ Outils vérifiés, avec leur version minimale :
 | 0.5 | Squelette Flutter dans `client/` (Android et web), version de Flutter fixée (contrainte du `pubspec.yaml`), dont la vérification est ajoutée à `make doctor`, `analysis_options.yaml` strict, `minSdk` 29, thèmes clair et sombre, écran d’accueil « Gollist ». Cibles `make client-check` et `make client-fix` ; le hook lance `make client-check` quand un commit touche `client/`. | `make client-check` passe ; `flutter run` affiche l’écran sur l’émulateur et sur le téléphone. |
 | 0.6 | Riverpod et drift : base locale vide (`schemaVersion` 1), injection par providers, test de migration vide. Cible `make client-gen` (génération drift). | `make client-check` ; l’application démarre toujours. |
 
-Dépendances prévues : Symfony (squelette, `symfony/uid`, `symfony/clock`, Doctrine, `symfony/mercure-bundle`), PHPStan et ses extensions, PHP-CS-Fixer, PHPUnit ; `flutter_riverpod`, `drift`, `drift_flutter`, `build_runner`, `drift_dev`.
+Dépendances prévues : Symfony (squelette, API Platform, profiler en dev, `symfony/uid`, `symfony/clock`, Doctrine, `symfony/mercure-bundle`), PHPStan et ses extensions, PHP-CS-Fixer, PHPUnit ; `flutter_riverpod`, `drift`, `drift_flutter`, `build_runner`, `drift_dev`.
 
 ---
 

@@ -15,7 +15,7 @@ Ce fichier est lu au début de chaque session. Il fixe les règles de travail et
 Gollist est une application de listes de courses auto-hébergée pour un foyer, qui remplace OneNote.
 
 - **Client** (`client/`) : une seule base de code Flutter pour l’application Android (native, sans WebView) et la PWA desktop. Base locale SQLite via drift sur les deux.
-- **Serveur** (`server/`) : Symfony + Doctrine + PostgreSQL, hub Mercure pour le temps réel, déployé par Docker Compose.
+- **Serveur** (`server/`) : Symfony + API Platform + Doctrine + PostgreSQL, hub Mercure pour le temps réel, déployé par Docker Compose.
 - **Synchronisation** : local-first, par opérations unitaires sur des champs, résolution « le plus récent gagne » par horodatage hybride (HLC).
 
 Invariants à ne jamais enfreindre, quel que soit le code touché :
@@ -242,7 +242,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 
 Le métier vit dans `src/Domain/<Domaine>/` (PascalCase, singulier). Les classes liées au framework restent dans les dossiers Symfony à la racine de `src/`.
 
-Domaines : `Sync` (opérations, HLC, résolution des conflits, écrasements, notifications, rattrapage, purge), `ShoppingList` (listes, catégories, articles), `Template` (modèles), `User` (comptes, invitations, jetons).
+Domaines : `Core` (transversal et technique : santé du serveur…), `Sync` (opérations, HLC, résolution des conflits, écrasements, notifications, rattrapage, purge), `ShoppingList` (listes, catégories, articles), `Template` (modèles), `User` (comptes, invitations, jetons).
 
 | Dossier du domaine | Contenu |
 |---|---|
@@ -250,7 +250,10 @@ Domaines : `Sync` (opérations, HLC, résolution des conflits, écrasements, not
 | `Enum/` | Enums PHP adossés `string` |
 | `Command/` + `CommandHandler/` | Écritures (bus `command.bus`) |
 | `Query/` + `QueryHandler/` | Lectures complexes (bus `query.bus`), si besoin |
-| `Dto/` | Objets d’entrée et de sortie de l’API |
+| `ApiResource/` | Ressources API Platform qui ne sont pas des entités (`Health`, `Snapshot`) |
+| `DTO/` | Objets d’entrée de l’API (`input` d’une opération) |
+| `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
+| `ApiProcessor/` | *Processors* API Platform : écritures, qui dispatchent une commande |
 | `Exception/` | Exceptions du domaine |
 | `Resolver/`, `Clock/`… | Services purs du moteur de synchronisation (`Sync` uniquement) |
 
@@ -260,7 +263,6 @@ En dehors du domaine :
 
 | Emplacement | Contenu |
 |---|---|
-| `src/Controller/Api/<Domaine>/` | Contrôleurs JSON |
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
 | `src/Console/Command/<Domaine>/` | Commandes console |
@@ -272,7 +274,9 @@ En dehors du domaine :
 | Commande | `<Verbe><Objet>Command` | `ApplyOperationBatchCommand` |
 | Handler | `<NomDeLaCommande>Handler` | `ApplyOperationBatchCommandHandler` |
 | Query | `Get<Objet>[For<Contexte>]Query` | `GetOperationsSinceSequenceQuery` |
-| DTO d’entrée / de sortie | `<Objet>Input` / `<Objet>Output` | `OperationBatchInput`, `SnapshotOutput` |
+| DTO d’entrée | `<Objet>Input` | `OperationBatchInput` |
+| Ressource qui n’est pas une entité | nom de l’objet exposé | `Snapshot`, `Health` |
+| Provider / processor | `<Ressource>Provider` / `<Verbe><Ressource>Processor` | `SnapshotProvider`, `PushOperationBatchProcessor` |
 | Exception | `<Problème>Exception` + constructeurs nommés | `UnknownSyncFieldException::forEntityTypeAndField()` |
 | Méthode de repository renvoyant un QB | suffixe `QueryBuilder` | `findActiveListsQueryBuilder()` |
 | Alias DQL | nom complet de l’entité en snake_case | `shopping_list`, `template_item` |
@@ -303,10 +307,10 @@ En dehors du domaine :
 
 ### 7.6 Commandes et handlers (Messenger)
 
-- Les écritures passent **toujours** par une commande dispatchée sur `command.bus` ; un contrôleur ne persiste jamais directement.
+- Les écritures passent **toujours** par une commande dispatchée sur `command.bus` : un *processor* d’API Platform ne persiste jamais directement, et le *processor* Doctrine par défaut n’est jamais utilisé.
 - Tout est **synchrone** : pas de transport asynchrone ni de worker (cible : 1 vCPU, 1 Go de RAM).
-- Une commande est une `readonly class` à propriétés promues, construite par le contrôleur à partir du DTO d’entrée validé. L’auteur y est passé explicitement depuis l’utilisateur authentifié.
-- Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, reçu par `#[MapRequestPayload]`.
+- Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé. L’auteur y est passé explicitement depuis l’utilisateur authentifié.
+- Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, déclaré par l’option `input` de l’opération : API Platform le désérialise et le valide avant d’appeler le *processor*.
 - Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
 - La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
 
@@ -336,14 +340,19 @@ Nommage des bus injectés :
 - Recherche unitaire : `findOneByX(): ?X` et `getByX(): X`, qui lève `XNotFoundException::forX()`.
 - Retours de `getResult()` typés par `/** @var list<X> */` ; scalaires vérifiés (`\is_string()`…).
 
-### 7.8 Contrôleurs d’API
+### 7.8 API (API Platform)
 
-- API JSON uniquement, sous le préfixe `/api`, chemins en anglais et en kebab-case (`/api/operations`, `/api/snapshot`).
-- Noms de route : `api.<domaine_snake>.<action>` (`api.sync.push_operations`).
-- Contrôleur mince : désérialiser et valider l’entrée, dispatcher la commande, renvoyer la réponse. Aucune règle métier.
-- Utilisateur courant via `#[CurrentUser] User $user`.
-- Contrôle d’accès dans le contrôleur (`#[IsGranted]` sur la classe ou l’action) ; `access_control` de `security.yaml` est réservé aux règles génériques (routes publiques, `^/api`).
-- Un seul format de réponse d’erreur pour toute l’API, défini une fois.
+- Toute l’API passe par **API Platform** ; aucun contrôleur Symfony.
+- Une ressource se déclare de deux façons :
+  - par les **attributs API Platform sur l’entité** Doctrine, quand l’API expose l’entité telle quelle ;
+  - par une **classe dédiée** du dossier `ApiResource/` du domaine, servie par un *provider* de `ApiProvider/` (et un *processor* de `ApiProcessor/` pour les écritures), quand ce qu’expose l’API n’est pas une entité (instantané, lot d’opérations, santé du serveur).
+- API JSON uniquement (format `json`, pas de JSON-LD), sous le préfixe `/api`, chemins en anglais et en kebab-case (`/api/operations`, `/api/snapshot`).
+- Noms de route : option `name` de chaque opération, `api.<domaine_snake>.<action>` (`api.sync.push_operations`).
+- *Provider* et *processor* minces : lire ou dispatcher la commande, renvoyer le résultat. Aucune règle métier.
+- Utilisateur courant : `Security::getUser()` dans le *provider* ou le *processor*.
+- Contrôle d’accès sur l’opération (option `security`) ; `access_control` de `security.yaml` est réservé aux règles génériques (routes publiques, `^/api`).
+- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform.
+- La documentation (Swagger UI, OpenAPI, point d’entrée `/api`) n’est servie qu’en dev, comme catalogue des routes ; elle est désactivée en production. Scalar et ReDoc restent désactivés : Scalar charge son script depuis un CDN.
 
 ### 7.9 Sécurité
 
