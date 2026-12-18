@@ -34,12 +34,12 @@ L’interface est en français uniquement. iOS n’est pas prévu.
 ## Architecture
 
 - **Client** (`client/`) : Flutter, une seule base de code pour Android et la PWA, avec une base SQLite locale (drift).
-- **Serveur** (`server/`) : Symfony, Doctrine et PostgreSQL, hub Mercure pour le temps réel, le tout déployé par Docker Compose sur un petit serveur personnel (1 vCPU, 1 Go de RAM).
+- **Serveur** (`server/`) : Symfony, API Platform, Doctrine et PostgreSQL, hub Mercure pour le temps réel, le tout déployé par Docker Compose sur un petit serveur personnel (1 vCPU, 1 Go de RAM).
 - **Synchronisation** : chaque appareil modifie d’abord sa base locale, puis envoie des opérations unitaires que le serveur ordonne et redistribue. Les conflits se résolvent automatiquement : la modification la plus récente gagne.
 
 ## Développement
 
-Le code est écrit en grande partie par une IA et relu par un humain. Les règles de travail et de codage sont dans [`CLAUDE.md`](CLAUDE.md). L’installation du poste de développement est décrite dans [`docs/installation-poste-dev.md`](docs/installation-poste-dev.md).
+Le code est écrit en grande partie par une IA et relu par un humain. Les règles de travail et de codage sont dans [`CLAUDE.md`](CLAUDE.md). L’installation du poste de développement est décrite dans [`docs/installation-poste-dev.md`](docs/installation-poste-dev.md). Une fois le poste prêt, `make up` démarre le serveur sur `https://localhost`, et `make help` liste les autres commandes.
 
 Le projet n’accepte pas de contributions extérieures pour le moment.
 

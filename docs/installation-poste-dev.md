@@ -27,6 +27,7 @@ Sommaire :
 9. [Créer un émulateur Android](#9-créer-un-émulateur-android)
 10. [Activer le débogage USB sur un téléphone](#10-activer-le-débogage-usb-sur-un-téléphone)
 11. [Vérification finale](#11-vérification-finale)
+12. [Démarrer le serveur](#12-démarrer-le-serveur)
 
 ---
 
@@ -471,3 +472,25 @@ adb devices
 - `adb devices` liste l’émulateur démarré et le téléphone branché, à l’état `device`.
 
 Le poste est prêt.
+
+---
+
+## 12. Démarrer le serveur
+
+Les ports 80 et 443 du poste doivent être libres : arrêtez tout serveur web local qui les occupe. Depuis le dossier du dépôt :
+
+```bash
+make up
+```
+
+Au premier lancement, la commande construit l’image du serveur et installe les dépendances PHP : comptez quelques minutes. Elle rend la main quand les conteneurs sont prêts. Vérification :
+
+```bash
+curl -k https://localhost/api/health
+```
+
+La réponse est `{"status":"ok"}`.
+
+En développement, Caddy sert `https://localhost` avec un certificat qu’il émet lui-même et que le navigateur ne reconnaît pas (`curl -k` l’ignore de la même façon). Acceptez l’avertissement du navigateur pour ouvrir la documentation de l’API, `https://localhost/api/docs`.
+
+`make down` arrête les conteneurs ; les données de la base sont conservées. `make help` liste les autres commandes.
