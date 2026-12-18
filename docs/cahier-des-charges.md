@@ -287,7 +287,7 @@ Le serveur est écrit en PHP avec Symfony. Écrire une opération passe par une 
 
 | Composant | Choix | Rôle |
 | --- | --- | --- |
-| API | Contrôleurs Symfony | Réception des lots d’opérations, authentification, rattrapage depuis un numéro de séquence |
+| API | API Platform (Symfony) | Réception des lots d’opérations, authentification, rattrapage depuis un numéro de séquence |
 | Temps réel | Hub Mercure (Server-Sent Events) | Diffusion des opérations et des notifications aux clients connectés |
 | Moteur de synchronisation | Service maison | Ordonnancement, résolution des conflits, détection des écrasements |
 | Persistance | Doctrine ORM et PostgreSQL | Données et journal d’opérations |

@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../schema.json
+doctrine:
+    dbal:
+        # Paramètres séparés plutôt qu’une DATABASE_URL : PostgreSQL lit les
+        # mêmes variables POSTGRES_*, et un mot de passe ne se déclare qu’une fois.
+        driver: pdo_pgsql
+        host: database
+        port: 5432
+        dbname: '%env(POSTGRES_DB)%'
+        user: '%env(POSTGRES_USER)%'
+        password: '%env(POSTGRES_PASSWORD)%'
+        # Version de l’image postgres de compose.yaml.
+        server_version: '18'
+        charset: utf8
+        profiling_collect_backtrace: '%kernel.debug%'
+
+when@test:
+    doctrine:
+        dbal:
+            # "TEST_TOKEN" is typically set by ParaTest
+            dbname_suffix: '_test%env(default::TEST_TOKEN)%'

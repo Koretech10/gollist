@@ -15,7 +15,7 @@ Ce fichier est lu au début de chaque session. Il fixe les règles de travail et
 Gollist est une application de listes de courses auto-hébergée pour un foyer, qui remplace OneNote.
 
 - **Client** (`client/`) : une seule base de code Flutter pour l’application Android (native, sans WebView) et la PWA desktop. Base locale SQLite via drift sur les deux.
-- **Serveur** (`server/`) : Symfony + Doctrine + PostgreSQL, hub Mercure pour le temps réel, déployé par Docker Compose.
+- **Serveur** (`server/`) : Symfony + API Platform + Doctrine + PostgreSQL, hub Mercure pour le temps réel, déployé par Docker Compose.
 - **Synchronisation** : local-first, par opérations unitaires sur des champs, résolution « le plus récent gagne » par horodatage hybride (HLC).
 
 Invariants à ne jamais enfreindre, quel que soit le code touché :
@@ -37,7 +37,10 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ├── CLAUDE.md
 ├── Makefile                     # commandes de développement courantes (`make help`)
 ├── .githooks/pre-commit         # vérifications avant commit (voir §3)
-├── compose.yaml                 # Docker Compose : FrankenPHP (service `php` : PHP, Caddy, Mercure), PostgreSQL
+├── ops/                         # exploitation : tout ce qui construit ou fait tourner les conteneurs
+│   ├── compose.yaml             # Docker Compose : FrankenPHP (service `php` : PHP, Caddy, Mercure), PostgreSQL
+│   ├── compose.override.yaml    # surcharge de développement (ajoutée par le Makefile)
+│   └── php/                     # image FrankenPHP : Dockerfile, Caddyfile, configuration PHP, point d’entrée
 ├── docs/
 │   ├── cahier-des-charges.md
 │   └── plan-de-developpement.md
@@ -49,6 +52,8 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 └── shared/
     └── sync-scenarios/          # cas JSON exécutés par les tests PHP ET Dart (voir §9.3)
 ```
+
+Tout fichier d’exploitation (Dockerfile, fichiers compose, configuration de FrankenPHP, de Caddy ou de PHP, point d’entrée des conteneurs, déploiement) vit dans `ops/`. `server/` et `client/` ne contiennent que le code des applications et leur configuration. Les fichiers compose étant dans `ops/`, `docker compose` se lance par le `Makefile`, qui lui passe ces fichiers.
 
 ---
 
@@ -62,6 +67,8 @@ Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dan
 |---|---|
 | `make help` | Liste les commandes disponibles (commande par défaut de `make`). |
 | `make doctor` | Vérifie le poste de développement : outils, versions et réglages, avec pour chaque manque la commande à lancer ou la section de `docs/installation-poste-dev.md` à suivre. Lançable sans `make` : `bash scripts/doctor.sh`. |
+| `make up` | Installe les dépendances PHP si `composer.json` ou `composer.lock` a changé (Composer tourne dans un conteneur jetable, avec l’utilisateur du poste), puis construit et démarre les conteneurs (`php`, `database`) et attend qu’ils soient prêts. Le serveur répond sur `https://localhost`. Le conteneur `php` n’installe jamais rien lui-même. |
+| `make down` | Arrête les conteneurs. Les données de la base sont conservées. |
 
 ---
 
@@ -80,6 +87,7 @@ Le code est généré à 99 % par l’IA et relu par un humain : chaque commit d
 - Les fichiers générés (`*.g.dart`, etc.) sont commités dans le même commit que la source qui les produit.
 - Toute modification de l’interprétation des lignes ou de la fusion d’articles arrive **avec les cas de test qui la couvrent**, dans le même commit. Un commit qui fait baisser la couverture de la grammaire ou de la normalisation est refusé.
 - Toute modification d’un comportement visible par l’utilisateur **met à jour l’aide intégrée** (`client/assets/help/`) dans le même commit. Cette règle s’applique à partir du lot 8 du plan, qui crée l’aide ; avant, l’aide n’existe pas et n’est pas mise à jour.
+- Le dernier commit d’une PR passe sa ligne du plan (`docs/plan-de-developpement.md`) à `✅ Faite` dans la colonne Avancement, et met à jour la description de la PR dans le plan si elle a changé en cours de route.
 - Une correction de bug commence par le cas de test qui le reproduit.
 
 ### 4.2 Messages de commit
@@ -125,7 +133,12 @@ Refs: F08
 
 - Aucun commit direct sur la branche principale `main` : une branche par fonction ou correction, relue par un humain.
 - Le travail d’une PR commence **toujours** par la création de sa propre branche, partie de `main` à jour, avant le premier commit. Elle est nommée `<type>/<description-courte>` en kebab-case, avec les types du §4.2 (`docs/licence-readme`, `feat/sync-hlc`). Une branche ne sert qu’à une seule PR : on ne poursuit jamais une nouvelle PR sur la branche d’une précédente.
-- Avant de créer cette branche, nettoyer le dépôt local : `git fetch --prune github`, mise à jour de `main` en avance rapide, puis suppression des branches locales dont la PR est fusionnée sur GitHub (`gh pr list --state merged`). La fusion se juge par l’état de la PR, pas par `git branch --merged`, qui ignore les PR fusionnées par *rebase* ou *squash*. Une branche n’est supprimée que si son dernier commit est celui de la PR fusionnée ; sinon, elle contient du travail non publié : la signaler, sans la supprimer. Les branches distantes sont supprimées par GitHub à la fusion de leur PR (réglage « Automatically delete head branches ») ; `--prune` en retire ensuite la trace locale.
+- Avant de créer cette branche, nettoyer le dépôt local : `git fetch --prune github`, mise à jour de `main` en avance rapide, puis suppression des branches locales dont la PR est fusionnée sur GitHub (`gh pr list --state merged`). La fusion se juge par l’état de la PR, pas par `git branch --merged`, qui ignore les PR fusionnées par *rebase* ou *squash*. Une branche n’est supprimée que si son dernier commit est celui de la PR fusionnée ; sinon, elle contient du travail non publié : la signaler, sans la supprimer. Les branches distantes sont supprimées par GitHub à la fusion de leur PR (réglage « Automatically delete head branches ») ; `--prune` en retire ensuite la trace locale. La branche de sauvegarde d’un regroupement (voir ci-dessous) est supprimée au même moment, une fois sa PR fusionnée.
+- **Regroupement avant le premier push** : avant de demander l’accord pour pousser une branche, relire ses commits non poussés. S’ils contiennent des allers-retours (un commit qui en défait ou en corrige un autre de la même branche, un fichier déplacé deux fois, une règle réécrite), proposer un regroupement : la liste des commits cibles, chacun avec son message et les commits qu’il reprend, dans un ordre où chacun fonctionne seul (règles générales avant le code qui les applique). Le regroupement n’est appliqué qu’après l’accord de l’utilisateur :
+  - créer d’abord une branche de sauvegarde, `backup/<nom-de-la-branche>`, sur l’état actuel ;
+  - reconstruire les commits à partir de `main`, sans `rebase -i` ;
+  - vérifier que l’état final est identique à la sauvegarde (`git diff` vide), et que chaque commit reconstruit passe les vérifications et fonctionne seul ;
+  - ne jamais regrouper un commit déjà poussé (voir plus bas).
 - **Jamais de `git push` automatique** : avant chaque push, demander explicitement l’accord de l’utilisateur, en nommant la branche et le dépôt distant, et attendre sa réponse. Un accord vaut pour un seul push ; un accord donné pour commiter, ou une demande de PR, n’autorise pas un push.
 - Ne jamais réécrire un historique déjà poussé.
 - Ne jamais contourner le hook pre-commit (`--no-verify`).
@@ -204,6 +217,7 @@ Le relecteur est développeur PHP. Le code, surtout côté Dart, doit se compren
 
 - **Identifiants** : ULID générés sur l’appareil pour toutes les entités synchronisées et les opérations. Le serveur valide leur format, ne les régénère jamais.
 - **Horloge injectée** : aucun code de synchronisation n’appelle directement `DateTime.now()` ni `new \DateTimeImmutable()`. L’horloge (et le générateur d’ULID) sont injectés, pour que les tests soient déterministes (`ClockInterface` de `symfony/clock` côté PHP, abstraction équivalente côté Dart).
+- **Fuseau horaire** : toutes les dates sont en **UTC** sur le serveur (PHP `date.timezone = UTC`, PostgreSQL), dans la base locale et dans le protocole. Seule l’interface les convertit dans le fuseau de l’appareil (Europe/Paris en pratique), au moment de l’affichage. L’heure locale française est ambiguë au changement d’heure (une heure répétée en octobre, une heure absente en mars) : stockée ou comparée, elle fausserait l’ordre des dates.
 - **HLC** : chaîne de taille fixe `horodatage-compteur-appareil` (13 chiffres, 4 chiffres, identifiant d’appareil), comparée par ordre alphabétique. Une seule implémentation par langage, couverte par les scénarios partagés.
 - **Champs synchronisables en liste blanche** : chaque entité déclare explicitement les champs qu’une opération peut modifier. Une opération sur un champ ou un type d’entité inconnu est rejetée, jamais appliquée par réflexion.
 - **Auteur** : côté serveur, l’auteur d’une opération est l’utilisateur authentifié. Un lot dont une opération annonce un autre auteur est rejeté.
@@ -242,7 +256,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 
 Le métier vit dans `src/Domain/<Domaine>/` (PascalCase, singulier). Les classes liées au framework restent dans les dossiers Symfony à la racine de `src/`.
 
-Domaines : `Sync` (opérations, HLC, résolution des conflits, écrasements, notifications, rattrapage, purge), `ShoppingList` (listes, catégories, articles), `Template` (modèles), `User` (comptes, invitations, jetons).
+Domaines : `Core` (transversal et technique : santé du serveur…), `Sync` (opérations, HLC, résolution des conflits, écrasements, notifications, rattrapage, purge), `ShoppingList` (listes, catégories, articles), `Template` (modèles), `User` (comptes, invitations, jetons).
 
 | Dossier du domaine | Contenu |
 |---|---|
@@ -250,7 +264,10 @@ Domaines : `Sync` (opérations, HLC, résolution des conflits, écrasements, not
 | `Enum/` | Enums PHP adossés `string` |
 | `Command/` + `CommandHandler/` | Écritures (bus `command.bus`) |
 | `Query/` + `QueryHandler/` | Lectures complexes (bus `query.bus`), si besoin |
-| `Dto/` | Objets d’entrée et de sortie de l’API |
+| `ApiResource/` | Ressources API Platform qui ne sont pas des entités (`Health`, `Snapshot`) |
+| `DTO/` | Objets d’entrée de l’API (`input` d’une opération) |
+| `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
+| `ApiProcessor/` | *Processors* API Platform : écritures, qui dispatchent une commande |
 | `Exception/` | Exceptions du domaine |
 | `Resolver/`, `Clock/`… | Services purs du moteur de synchronisation (`Sync` uniquement) |
 
@@ -260,7 +277,6 @@ En dehors du domaine :
 
 | Emplacement | Contenu |
 |---|---|
-| `src/Controller/Api/<Domaine>/` | Contrôleurs JSON |
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
 | `src/Console/Command/<Domaine>/` | Commandes console |
@@ -272,7 +288,9 @@ En dehors du domaine :
 | Commande | `<Verbe><Objet>Command` | `ApplyOperationBatchCommand` |
 | Handler | `<NomDeLaCommande>Handler` | `ApplyOperationBatchCommandHandler` |
 | Query | `Get<Objet>[For<Contexte>]Query` | `GetOperationsSinceSequenceQuery` |
-| DTO d’entrée / de sortie | `<Objet>Input` / `<Objet>Output` | `OperationBatchInput`, `SnapshotOutput` |
+| DTO d’entrée | `<Objet>Input` | `OperationBatchInput` |
+| Ressource qui n’est pas une entité | nom de l’objet exposé | `Snapshot`, `Health` |
+| Provider / processor | `<Ressource>Provider` / `<Verbe><Ressource>Processor` | `SnapshotProvider`, `PushOperationBatchProcessor` |
 | Exception | `<Problème>Exception` + constructeurs nommés | `UnknownSyncFieldException::forEntityTypeAndField()` |
 | Méthode de repository renvoyant un QB | suffixe `QueryBuilder` | `findActiveListsQueryBuilder()` |
 | Alias DQL | nom complet de l’entité en snake_case | `shopping_list`, `template_item` |
@@ -303,10 +321,10 @@ En dehors du domaine :
 
 ### 7.6 Commandes et handlers (Messenger)
 
-- Les écritures passent **toujours** par une commande dispatchée sur `command.bus` ; un contrôleur ne persiste jamais directement.
+- Les écritures passent **toujours** par une commande dispatchée sur `command.bus` : un *processor* d’API Platform ne persiste jamais directement, et le *processor* Doctrine par défaut n’est jamais utilisé.
 - Tout est **synchrone** : pas de transport asynchrone ni de worker (cible : 1 vCPU, 1 Go de RAM).
-- Une commande est une `readonly class` à propriétés promues, construite par le contrôleur à partir du DTO d’entrée validé. L’auteur y est passé explicitement depuis l’utilisateur authentifié.
-- Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, reçu par `#[MapRequestPayload]`.
+- Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé. L’auteur y est passé explicitement depuis l’utilisateur authentifié.
+- Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, déclaré par l’option `input` de l’opération : API Platform le désérialise et le valide avant d’appeler le *processor*.
 - Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
 - La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
 
@@ -336,14 +354,19 @@ Nommage des bus injectés :
 - Recherche unitaire : `findOneByX(): ?X` et `getByX(): X`, qui lève `XNotFoundException::forX()`.
 - Retours de `getResult()` typés par `/** @var list<X> */` ; scalaires vérifiés (`\is_string()`…).
 
-### 7.8 Contrôleurs d’API
+### 7.8 API (API Platform)
 
-- API JSON uniquement, sous le préfixe `/api`, chemins en anglais et en kebab-case (`/api/operations`, `/api/snapshot`).
-- Noms de route : `api.<domaine_snake>.<action>` (`api.sync.push_operations`).
-- Contrôleur mince : désérialiser et valider l’entrée, dispatcher la commande, renvoyer la réponse. Aucune règle métier.
-- Utilisateur courant via `#[CurrentUser] User $user`.
-- Contrôle d’accès dans le contrôleur (`#[IsGranted]` sur la classe ou l’action) ; `access_control` de `security.yaml` est réservé aux règles génériques (routes publiques, `^/api`).
-- Un seul format de réponse d’erreur pour toute l’API, défini une fois.
+- Toute l’API passe par **API Platform** ; aucun contrôleur Symfony.
+- Une ressource se déclare de deux façons :
+  - par les **attributs API Platform sur l’entité** Doctrine, quand l’API expose l’entité telle quelle ;
+  - par une **classe dédiée** du dossier `ApiResource/` du domaine, servie par un *provider* de `ApiProvider/` (et un *processor* de `ApiProcessor/` pour les écritures), quand ce qu’expose l’API n’est pas une entité (instantané, lot d’opérations, santé du serveur).
+- API JSON uniquement (format `json`, pas de JSON-LD), sous le préfixe `/api`, chemins en anglais et en kebab-case (`/api/operations`, `/api/snapshot`).
+- Noms de route : option `name` de chaque opération, `api.<domaine_snake>.<action>` (`api.sync.push_operations`).
+- *Provider* et *processor* minces : lire ou dispatcher la commande, renvoyer le résultat. Aucune règle métier.
+- Utilisateur courant : `Security::getUser()` dans le *provider* ou le *processor*.
+- Contrôle d’accès sur l’opération (option `security`) ; `access_control` de `security.yaml` est réservé aux règles génériques (routes publiques, `^/api`).
+- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform.
+- La documentation (Swagger UI, OpenAPI, point d’entrée `/api`) n’est servie qu’en dev, comme catalogue des routes ; elle est désactivée en production. Scalar et ReDoc restent désactivés : Scalar charge son script depuis un CDN.
 
 ### 7.9 Sécurité
 
@@ -361,7 +384,7 @@ Nommage des bus injectés :
 - Construite **uniquement** par des constructeurs nommés statiques (`forId()`, `forEntityTypeAndField()`) : jamais de `new XException('…')` à l’endroit où on la lève.
 - Message en français construit par `\sprintf()` avec l’identifiant utile, pour être exploitable dans les journaux.
 - `@throws` déclaré sur les méthodes qui les propagent.
-- Les exceptions techniques du framework restent celles de Symfony (`createAccessDeniedException()`…).
+- Les exceptions techniques du framework restent celles de Symfony (`AccessDeniedHttpException`, `ServiceUnavailableHttpException`…), qu’API Platform convertit au format d’erreur de l’API.
 
 ### 7.11 Migrations
 
@@ -526,6 +549,6 @@ Aucune pour l’instant.
   - le jeton est stocké sur l’appareil ; il n’est jamais placé dans une URL ni journalisé.
 - **Gestion d’état Flutter** (2026-12-18) : Riverpod, **sans génération de code** (§8.2). Il sert surtout à injecter les handlers, repositories et services dans les écrans (rôle du conteneur de services de Symfony) et à exposer les requêtes drift observées.
 - **Serveur web et proxy inverse** (2026-12-18) : FrankenPHP, un seul conteneur `php` qui réunit Caddy (HTTPS), PHP et le hub Mercure intégré, sur la base du modèle Docker officiel de Symfony. Caddy sert aussi les fichiers de la PWA et l’APK. Le serveur d’hébergement n’a pas de proxy inverse existant : FrankenPHP occupe directement les ports 80 et 443.
-- **Configuration de l’instance** (2026-12-18) : `server/.env`, commité, déclare **toutes** les variables avec une valeur par défaut sans secret ; une variable ajoutée au code est ajoutée à ce fichier, commentée. `server/.env.local`, ignoré par Git, contient les valeurs de l’instance (domaine, mots de passe, clés Mercure) : c’est le seul fichier à remplir. Il n’y a pas de `.env` à la racine. Les conteneurs qui lisent aussi ces variables (Caddy et Mercure, PostgreSQL) les reçoivent par `env_file` dans `compose.yaml` (`server/.env` puis `server/.env.local`) : les valeurs y restent donc littérales, sans référence `${…}` entre variables. Le client Flutter n’a aucun fichier `.env` et n’embarque aucun secret.
+- **Configuration de l’instance** (2026-12-18) : `server/.env`, commité, déclare **toutes** les variables avec une valeur par défaut sans secret ; une variable ajoutée au code est ajoutée à ce fichier, commentée. `server/.env.local`, ignoré par Git, contient les valeurs de l’instance (domaine, mots de passe, clés Mercure) : c’est le seul fichier à remplir. Il n’y a pas de `.env` à la racine. Les conteneurs qui lisent aussi ces variables (Caddy et Mercure, PostgreSQL) les reçoivent par `env_file` dans `ops/compose.yaml` (`server/.env` puis `server/.env.local`) : les valeurs y restent donc littérales, sans référence `${…}` entre variables. Le client Flutter n’a aucun fichier `.env` et n’embarque aucun secret.
 - **Aide intégrée** (2026-12-18) : rédigée au lot 8 du plan, pour toutes les fonctions livrées jusque-là (voir §4.1).
 - **Appareils de test** (2026-12-18) : émulateur Android ou téléphone réel en débogage USB.
