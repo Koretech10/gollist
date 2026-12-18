@@ -27,5 +27,5 @@ server/vendor/autoload.php: server/composer.json server/composer.lock
 	@$(COMPOSER) install --no-interaction --no-progress
 	@touch $@
 
-down: ## Arrête les conteneurs
+down: ## Arrête les conteneurs (les données de la base sont conservées)
 	@$(DOCKER_COMPOSE) down
