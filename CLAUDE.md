@@ -54,24 +54,11 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 
 ## 3. Commandes et vérifications avant commit
 
-Les commandes récurrentes sont regroupées dans le `Makefile` racine (`make help` les liste). Toujours passer par lui plutôt que de retaper les commandes : c’est la seule source.
+Les commandes récurrentes sont regroupées dans un `Makefile` racine (`make help` les liste) : toujours passer par lui plutôt que de retaper les commandes. Un hook pre-commit (`.githooks/pre-commit`) lance les vérifications du côté touché par le commit, y compris pour les commits manuels.
 
-| Cible | Effet |
-|---|---|
-| `make hooks` | Active le hook pre-commit du dépôt (une fois après le clonage) |
-| `make server-check` | PHP-CS-Fixer (vérification), PHPStan, PHPUnit, dans le conteneur `php` |
-| `make server-fix` | Corrige le style PHP |
-| `make client-gen` | Régénère les fichiers drift (`build_runner`) après une modification de table |
-| `make client-check` | `dart format` (vérification), `flutter analyze --fatal-infos`, `flutter test` |
-| `make client-fix` | Formate le code Dart |
-| `make client-coverage` | Tests avec couverture des branches (objectif 100 % sur la grammaire et la normalisation, voir §9.2) |
-| `make check` | Les deux côtés |
+Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dans la PR où elle fonctionne (voir `docs/plan-de-developpement.md`, lot 0).
 
-Lancer un seul test : `docker compose exec php bin/phpunit --filter testNomDuTest` côté serveur, `cd client && flutter test test/chemin/du_test.dart --plain-name "nom du test"` côté client.
-
-Le hook `.githooks/pre-commit` lance `make server-check` si le commit touche `server/`, `make client-check` s’il touche `client/`, et les deux s’il touche `shared/`. Il s’applique aussi aux commits manuels. Les vérifications du serveur tournent dans le conteneur `php` : les conteneurs doivent être démarrés (`make up`). Un commit refusé par le hook n’est pas conforme : corriger, **jamais** contourner avec `--no-verify`.
-
-Le hook vérifie l’arbre de travail, pas seulement les fichiers indexés : éviter de commiter avec des modifications non indexées du même côté, qui fausseraient le résultat.
+Aucune commande n’existe encore.
 
 ---
 
@@ -82,6 +69,7 @@ Le code est généré à 99 % par l’IA et relu par un humain : chaque commit d
 ### 4.1 Périmètre d’un changement
 
 - Un commit = **un seul changement logique**. Deux corrections indépendantes font deux commits.
+- Rien d’anticipé : une commande, une configuration ou un fichier n’est ajouté que dans la PR où il sert et fonctionne.
 - Commiter tôt et souvent, par petits pas qui passent chacun les vérifications, plutôt qu’un gros commit en fin de travail.
 - Changement de comportement d’un côté, refactorisation ou reformatage de l’autre : **jamais dans le même commit**.
 - Aucune modification « au passage » du code voisin. Un problème repéré hors du périmètre est **signalé**, pas corrigé.
