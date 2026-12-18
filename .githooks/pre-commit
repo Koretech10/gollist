@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Lance les vérifications du côté touché par le commit (voir CLAUDE.md §3).
+# Actif après `make hooks`. S'applique aussi aux commits manuels.
+set -euo pipefail
+
+staged_files=$(git diff --cached --name-only)
+
+check_server=false
+check_client=false
+if grep -q '^server/' <<<"$staged_files"; then check_server=true; fi
+if grep -q '^client/' <<<"$staged_files"; then check_client=true; fi
+# Les scénarios partagés sont exécutés par les deux côtés.
+if grep -q '^shared/' <<<"$staged_files"; then
+    check_server=true
+    check_client=true
+fi
+
+if [ "$check_server" = true ]; then
+    echo "pre-commit : vérification du serveur"
+    make server-check
+fi
+if [ "$check_client" = true ]; then
+    echo "pre-commit : vérification du client"
+    make client-check
+fi
