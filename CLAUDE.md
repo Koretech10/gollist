@@ -1,0 +1,477 @@
+# CLAUDE.md — Gollist
+
+Ce fichier est lu au début de chaque session. Il fixe les règles de travail et les normes de codage du dépôt.
+
+- Le **cahier des charges** (`docs/cahier-des-charges.md`) décrit *quoi* construire ; ce fichier décrit *comment*. En cas de contradiction, **le cahier des charges fait foi** : signaler la contradiction et corriger ce fichier.
+- Avant d’implémenter une fonction, relire la section du cahier des charges qui la décrit (références F01 à F17).
+- Les points listés en fin de fichier (« Décisions ouvertes ») ne sont **pas** tranchés : poser la question avant d’en choisir un.
+
+---
+
+## 1. Le projet en bref
+
+Gollist est une application de listes de courses auto-hébergée pour un foyer, qui remplace OneNote.
+
+- **Client** : une seule base de code Flutter pour l’application Android (native, sans WebView) et la PWA desktop. Base locale SQLite via drift sur les deux.
+- **Serveur** : Symfony + Doctrine + PostgreSQL, hub Mercure pour le temps réel, déployé par Docker Compose.
+- **Synchronisation** : local-first, par opérations unitaires sur des champs, résolution « le plus récent gagne » par horodatage hybride (HLC).
+
+Invariants à ne jamais enfreindre, quel que soit le code touché :
+
+1. **Local d’abord** : une action de l’utilisateur met à jour la base locale et l’interface immédiatement. Aucun appel réseau n’est attendu dans le chemin d’une action.
+2. **Le serveur fait foi** : il ordonne les opérations (numéro de séquence), résout les conflits et détecte les écrasements. Le client affiche une prédiction, que le serveur peut corriger.
+3. **Une opération est idempotente** : son `id` (ULID généré par l’appareil) est unique en base ; une opération déjà connue est confirmée sans être réappliquée.
+4. **Une modification ne crée jamais d’entité** : une entité supprimée ne réapparaît jamais.
+5. **L’interprétation des lignes (F14) s’exécute uniquement sur l’appareil de l’auteur**. Le serveur n’interprète rien ; une opération reçue d’un autre appareil n’est jamais réinterprétée.
+6. **Aucun conflit ne demande d’arbitrage** : pas de boîte de dialogue, pas de choix imposé à l’utilisateur.
+7. **Aucun service tiers, aucune télémétrie** : aucune requête ne sort de l’instance, ni depuis le serveur, ni depuis l’application (polices, CDN, rapports de plantage, statistiques compris).
+
+---
+
+## 2. Structure du dépôt
+
+```
+/
+├── CLAUDE.md
+├── compose.yaml                 # Docker Compose : PHP, PostgreSQL, Mercure, proxy inverse
+├── .env.dist                    # l’unique fichier de configuration de l’instance
+├── docs/
+│   └── cahier-des-charges.md
+├── server/                      # Symfony (voir §7)
+├── app/                         # Flutter, Android + PWA (voir §8)
+│   └── assets/help/             # aide intégrée, en Markdown, en français
+└── shared/
+    └── sync-scenarios/          # cas JSON exécutés par les tests PHP ET Dart (voir §9.3)
+```
+
+---
+
+## 3. Commandes à lancer avant chaque commit
+
+Un commit dont une de ces commandes échoue n’est pas conforme. Ne lancer que le côté touché par le commit, sauf s’il modifie `shared/`, auquel cas les deux.
+
+**Serveur** (depuis `server/`, dans le conteneur PHP) :
+
+```bash
+vendor/bin/php-cs-fixer fix --dry-run --diff
+vendor/bin/phpstan analyse
+bin/phpunit
+```
+
+**Application** (depuis `app/`) :
+
+```bash
+dart run build_runner build --delete-conflicting-outputs   # si une table drift ou un fichier généré est concerné
+dart format --output=none --set-exit-if-changed .
+flutter analyze --fatal-infos
+flutter test
+```
+
+Couverture des branches de la grammaire et de la normalisation (objectif 100 %, voir §9.2) :
+
+```bash
+dart run coverage:test_with_coverage --branch-coverage
+```
+
+---
+
+## 4. Méthode de travail
+
+Le code est généré à 99 % par l’IA et relu par un humain : chaque commit doit pouvoir être relu, compris et annulé isolément.
+
+### 4.1 Périmètre d’un changement
+
+- Un commit = **un seul changement logique**.
+- Changement de comportement d’un côté, refactorisation ou reformatage de l’autre : **jamais dans le même commit**.
+- Aucune modification « au passage » du code voisin. Un problème repéré hors du périmètre est **signalé**, pas corrigé.
+- Le code compile, l’analyse statique passe et les tests réussissent **à chaque commit**, pas seulement en fin de série.
+- Les fichiers générés (`*.g.dart`, etc.) sont commités dans le même commit que la source qui les produit.
+- Toute modification de l’interprétation des lignes ou de la fusion d’articles arrive **avec les cas de test qui la couvrent**, dans le même commit. Un commit qui fait baisser la couverture de la grammaire ou de la normalisation est refusé.
+- Toute modification d’un comportement visible par l’utilisateur **met à jour l’aide intégrée** (`app/assets/help/`) dans le même commit.
+- Une correction de bug commence par le cas de test qui le reproduit.
+
+### 4.2 Messages de commit
+
+Convention **Conventional Commits** : type en anglais, description en français, à l’infinitif, sans majuscule initiale ni point final. Le corps explique **pourquoi**, pas seulement quoi, et cite la référence du cahier des charges quand il y en a une.
+
+```
+feat(sync): détecter l'écrasement d'un champ par une opération concurrente
+
+Le serveur compare previousHlc à l'horodatage de la valeur qu'il détient :
+s'ils diffèrent et que l'auteur n'est pas le même, les deux modifications
+sont concurrentes et l'auteur perdant doit être notifié (F08).
+```
+
+- Types : `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `style`.
+- Portées usuelles : `sync`, `parser`, `merge`, `editor`, `undo`, `lists`, `templates`, `auth`, `help`, `pwa`, `android`, `api`, `db`, `docker`. En ajouter une seulement si aucune ne convient.
+
+### 4.3 Ce qui demande validation avant d’agir
+
+- Ajouter une dépendance (Composer ou pub).
+- Modifier le format des opérations, de l’API ou des messages Mercure (le « protocole »).
+- Modifier une règle de résolution des conflits ou de notification d’écrasement.
+- Modifier le schéma d’une entité synchronisée (serveur ou base locale).
+- Désactiver une règle d’analyse statique, ajouter un `@phpstan-ignore` ou un `// ignore:`.
+- Trancher une des « Décisions ouvertes » (§10).
+
+### 4.4 Git
+
+- Aucun commit direct sur la branche principale : une branche par fonction ou correction, relue par un humain.
+- Ne pas pousser sans demande ; ne jamais réécrire un historique déjà poussé.
+
+---
+
+## 5. Généralités
+
+### 5.1 Langues
+
+| Élément | Langue |
+|---|---|
+| Code : classes, méthodes, variables, fichiers, schéma de base, routes d’API | anglais |
+| Commentaires, messages de commit, descriptions de migration, messages d’exception | français |
+| Textes affichés (interface, aide, notifications), routes visibles dans la barre d’adresse de la PWA | français |
+
+L’interface est en français uniquement : pas de fichiers de traduction, libellés en dur.
+
+### 5.2 Vocabulaire
+
+Un concept porte le même nom en Dart, en PHP et dans le protocole. Utiliser ces termes, ne pas en inventer d’autres.
+
+| Cahier des charges | Code |
+|---|---|
+| liste (de courses) | `ShoppingList` (`list` est réservé en PHP) |
+| catégorie / « Sans catégorie » | `Category` / `isDefault` |
+| article | `Item` |
+| libellé (la ligne entière) | `label` |
+| désignation (le texte après les quantités) | `designation` |
+| quantité, unité, contenant | `quantity`, `unit`, `container` |
+| cocher | `check` (`isChecked`, `checkedBy`, `checkedAt`) |
+| modèle de liste | `ListTemplate`, `TemplateCategory`, `TemplateItem` |
+| opération, file d’opérations | `Operation`, `OperationQueue` |
+| horodatage hybride | `hlc` (classe `HybridLogicalClock`) |
+| numéro de séquence | `serverSequence` |
+| pierre tombale | `deletedAt` (« tombstone » dans les commentaires anglais du code tiers) |
+| rattrapage | `catchUp` |
+| resynchronisation complète, instantané | `fullResync`, `snapshot` |
+| écrasement | `overwrite` |
+| interprétation d’une ligne | `parse` (dossier `parsing`) |
+| fusion d’articles | `merge` |
+| annulation | `undo` |
+
+### 5.3 Noms descriptifs
+
+Le nom d’une variable, d’une propriété, d’un paramètre ou d’une méthode dit précisément ce qu’il contient ou ce qu’il fait. Un nom générique (`data`, `value`, `item`, `result`, `type`…) est complété par ce qu’il désigne (`operationValue`, `pendingOperations`, `parsedLine`), même s’il n’existe encore qu’un seul usage. Exception : `value` et `field` quand ils désignent exactement les champs homonymes d’une `Operation`.
+
+### 5.4 Typographie française
+
+Dans les textes affichés et l’aide : apostrophe typographique `’`, guillemets `« … »` avec espaces insécables à l’intérieur, points de suspension `…`, espace insécable avant `: ; ? !`. Ne s’applique pas au code, aux commentaires ni aux messages de commit.
+
+Le format de sortie des quantités (`1,7 kg`) est défini par le cahier des charges et ne relève pas de cette règle.
+
+### 5.5 Formatage
+
+- PHP : 4 espaces. Dart : 2 espaces (imposé par `dart format`). YAML, JSON, Markdown : 2 espaces. `Makefile` : tabulations.
+- Fin de ligne LF, saut de ligne final, encodage UTF-8 (voir `.editorconfig`).
+
+### 5.6 Commentaires
+
+Rares, en français, pour expliquer le **pourquoi** (règle métier, contrainte, cas limite), jamais le quoi. Un commentaire qui renvoie à une règle du cahier des charges cite sa référence (`// F13 : une action multi-éléments s’annule en une fois.`). Pas de `@author`.
+
+### 5.7 Dépendances et confidentialité
+
+- En ajouter le moins possible ; côté serveur, préférer les composants Symfony (`symfony/uid`, `symfony/clock`, `symfony/mercure`…).
+- Toute dépendance qui contacte un service extérieur est exclue : analytics, rapports de plantage, notifications push, polices ou ressources chargées depuis un CDN.
+- Ne jamais journaliser un mot de passe, un jeton ou un lien d’invitation.
+
+---
+
+## 6. Synchronisation : règles communes aux deux côtés
+
+- **Identifiants** : ULID générés sur l’appareil pour toutes les entités synchronisées et les opérations. Le serveur valide leur format, ne les régénère jamais.
+- **Horloge injectée** : aucun code de synchronisation n’appelle directement `DateTime.now()` ni `new \DateTimeImmutable()`. L’horloge (et le générateur d’ULID) sont injectés, pour que les tests soient déterministes (`ClockInterface` de `symfony/clock` côté PHP, abstraction équivalente côté Dart).
+- **HLC** : chaîne de taille fixe `horodatage-compteur-appareil` (13 chiffres, 4 chiffres, identifiant d’appareil), comparée par ordre alphabétique. Une seule implémentation par langage, couverte par les scénarios partagés.
+- **Champs synchronisables en liste blanche** : chaque entité déclare explicitement les champs qu’une opération peut modifier. Une opération sur un champ ou un type d’entité inconnu est rejetée, jamais appliquée par réflexion.
+- **Auteur** : côté serveur, l’auteur d’une opération est l’utilisateur authentifié. Un lot dont une opération annonce un autre auteur est rejeté.
+- **Atomicité côté client** : l’écriture dans la base locale et l’ajout de l’opération à la file se font dans **la même transaction**. La file d’opérations ne doit jamais être perdue, y compris lors d’une migration de schéma local.
+- **Suppression** : toujours par pierre tombale (`deletedAt`) sur les entités synchronisées. Seule la purge à 90 jours supprime physiquement.
+- **Format du protocole** : les valeurs échangées reprennent les noms du cahier des charges (`entityType: "Item"`, `field: "isChecked"`). Les valeurs sérialisées sont déclarées explicitement des deux côtés, jamais déduites d’un nom de classe ou d’enum.
+- **Règles de résolution dupliquées** (Dart pour l’affichage, PHP qui fait foi) : elles ne divergent jamais. Toute modification passe d’abord par `shared/sync-scenarios/`, puis par les deux implémentations, dans le même commit.
+
+---
+
+## 7. Serveur : PHP / Symfony
+
+### 7.1 Socle
+
+- PHP 8.3 minimum (constantes typées).
+- Chaque fichier commence par `declare(strict_types=1);`.
+- Style : ruleset `@Symfony` + règles de `.php-cs-fixer.dist.php` (imports triés, `?Type` compact, pas de `else` inutile…).
+- PHPStan **niveau max** + `strict-rules` + `phpstan-doctrine` + `phpstan-symfony` + `deprecation-rules`. Toute nouvelle erreur est corrigée, pas ignorée ni ajoutée à une baseline.
+- **Comparaisons Yoda** : `null === $value`, `false === $isChecked`.
+- Fonctions natives préfixées d’un antislash : `\sprintf()`, `\array_map()`, `\str_starts_with()`.
+- Virgule finale sur toutes les listes multi-lignes (arguments, paramètres, tableaux).
+- Promotion de propriétés dans les constructeurs ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
+- Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
+- Constantes typées : `public const string ROLE_ADMIN = 'ROLE_ADMIN';`.
+- `match` plutôt que `switch`.
+- Tableaux typés en PHPDoc (`list<Operation>`, `array<string, mixed>`, `array{…}`). Un *array shape* réutilisé (lot d’opérations, instantané…) est déclaré **une seule fois** en `@phpstan-type`, puis importé avec `@phpstan-import-type`.
+- Cast PHPDoc avant un retour non typé par Doctrine :
+  ```php
+  /** @var ?Item */
+  return $this->createQueryBuilder('item')->…->getOneOrNullResult();
+  ```
+
+### 7.2 Organisation par domaine
+
+Le métier vit dans `src/Domain/<Domaine>/` (PascalCase, singulier). Les classes liées au framework restent dans les dossiers Symfony à la racine de `src/`.
+
+Domaines : `Sync` (opérations, HLC, résolution des conflits, écrasements, notifications, rattrapage, purge), `ShoppingList` (listes, catégories, articles), `Template` (modèles), `User` (comptes, invitations, jetons).
+
+| Dossier du domaine | Contenu |
+|---|---|
+| `Entity/` | Entités Doctrine |
+| `Enum/` | Enums PHP adossés `string` |
+| `Command/` + `CommandHandler/` | Écritures (bus `command.bus`) |
+| `Query/` + `QueryHandler/` | Lectures complexes (bus `query.bus`), si besoin |
+| `Dto/` | Objets d’entrée et de sortie de l’API |
+| `Exception/` | Exceptions du domaine |
+| `Resolver/`, `Clock/`… | Services purs du moteur de synchronisation (`Sync` uniquement) |
+
+Le moteur de synchronisation garde ses règles de résolution dans des **services purs** (valeurs + HLC en entrée, décision en sortie), sans dépendance à Doctrine : ce sont eux qu’exécutent les scénarios partagés.
+
+En dehors du domaine :
+
+| Emplacement | Contenu |
+|---|---|
+| `src/Controller/Api/<Domaine>/` | Contrôleurs JSON |
+| `src/Repository/<Domaine>/` | Repositories Doctrine |
+| `src/Security/` | Authentification, `UserChecker`, voters éventuels |
+| `src/Console/Command/<Domaine>/` | Commandes console |
+
+### 7.3 Nommage
+
+| Élément | Convention | Exemple |
+|---|---|---|
+| Commande | `<Verbe><Objet>Command` | `ApplyOperationBatchCommand` |
+| Handler | `<NomDeLaCommande>Handler` | `ApplyOperationBatchCommandHandler` |
+| Query | `Get<Objet>[For<Contexte>]Query` | `GetOperationsSinceSequenceQuery` |
+| DTO d’entrée / de sortie | `<Objet>Input` / `<Objet>Output` | `OperationBatchInput`, `SnapshotOutput` |
+| Exception | `<Problème>Exception` + constructeurs nommés | `UnknownSyncFieldException::forEntityTypeAndField()` |
+| Méthode de repository renvoyant un QB | suffixe `QueryBuilder` | `findActiveListsQueryBuilder()` |
+| Alias DQL | nom complet de l’entité en snake_case | `shopping_list`, `template_item` |
+
+### 7.4 Entités
+
+- Mapping par **attributs importés individuellement** (`use Doctrine\ORM\Mapping\Column;` → `#[Column]`), sans préfixe `ORM\`.
+- Table nommée explicitement en snake_case (`shopping_list`, `template_category`). `user` est réservé dans PostgreSQL : la table s’appelle `app_user`.
+- Identifiant **ULID** fourni par le client, stocké en `string(26)` :
+  ```php
+  #[Id]
+  #[Column(length: 26)]
+  #[GeneratedValue(strategy: 'NONE')]
+  private string $id;
+  ```
+- Propriétés `private`, champs obligatoires passés au **constructeur** ; setters `void`.
+- Booléens : getter `isXxx()`.
+- Enums mappés avec `#[Column(enumType: Xxx::class)]`.
+- Méthodes métier dérivées autorisées dans l’entité (`isDeleted()`).
+- Collections typées pour PHPStan : `/** @var Collection<int, Item> */` sur la propriété, `@return Collection<int, Item>` sur le getter.
+- JSON : `type: 'json'`.
+- Les lectures métier excluent les pierres tombales ; seuls le rattrapage, l’instantané et l’historique les voient.
+
+### 7.5 Enums
+
+- Toujours *backed* `string`, cas en `UPPER_SNAKE_CASE`, valeurs en `lower_snake_case`, sauf quand la valeur fait partie du protocole (§6) : elle reprend alors exactement la valeur du protocole.
+- Libellé éventuel porté par l’enum (`label(): string`, en français) via `match`.
+
+### 7.6 Commandes et handlers (Messenger)
+
+- Les écritures passent **toujours** par une commande dispatchée sur `command.bus` ; un contrôleur ne persiste jamais directement.
+- Tout est **synchrone** : pas de transport asynchrone ni de worker (cible : 1 vCPU, 1 Go de RAM).
+- Une commande est une `readonly class` à propriétés promues, construite par le contrôleur à partir du DTO d’entrée validé. L’auteur y est passé explicitement depuis l’utilisateur authentifié.
+- Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, reçu par `#[MapRequestPayload]`.
+- Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
+- La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
+
+Nommage des bus injectés :
+
+| Variable / propriété | Bus |
+|---|---|
+| `$commandBus` | `command.bus` |
+| `$queryBus` | `query.bus` |
+
+`$messageBus` est interdit.
+
+### 7.7 Repositories
+
+- Étendent `ServiceEntityRepository`.
+- QueryBuilder chaîné, un appel par ligne, `andWhere()` (jamais `where()`), paramètres nommés, `;` seul sur la dernière ligne :
+  ```php
+  return $this->createQueryBuilder('operation')
+      ->andWhere('operation.serverSequence > :lastKnownSequence')
+      ->setParameter('lastKnownSequence', $lastKnownSequence)
+      ->orderBy('operation.serverSequence', 'ASC')
+      ->getQuery()
+      ->getResult()
+  ;
+  ```
+- Alias DQL : entité racine en snake_case complet, jointures nommées comme le champ (`shopping_list`, `category`), jamais d’alias d’une lettre.
+- Recherche unitaire : `findOneByX(): ?X` et `getByX(): X`, qui lève `XNotFoundException::forX()`.
+- Retours de `getResult()` typés par `/** @var list<X> */` ; scalaires vérifiés (`\is_string()`…).
+
+### 7.8 Contrôleurs d’API
+
+- API JSON uniquement, sous le préfixe `/api`, chemins en anglais et en kebab-case (`/api/operations`, `/api/snapshot`).
+- Noms de route : `api.<domaine_snake>.<action>` (`api.sync.push_operations`).
+- Contrôleur mince : désérialiser et valider l’entrée, dispatcher la commande, renvoyer la réponse. Aucune règle métier.
+- Utilisateur courant via `#[CurrentUser] User $user`.
+- Contrôle d’accès dans le contrôleur (`#[IsGranted]` sur la classe ou l’action) ; `access_control` de `security.yaml` est réservé aux règles génériques (routes publiques, `^/api`).
+- Un seul format de réponse d’erreur pour toute l’API, défini une fois.
+
+### 7.9 Sécurité
+
+- Deux rôles seulement : `ROLE_USER` et `ROLE_ADMIN` (qui inclut `ROLE_USER`). Aucun autre rôle.
+- Mots de passe : `password_hashers` en `auto` (bcrypt ou Argon2).
+- Jetons de session révocables. Un compte désactivé est refusé **à chaque requête** (`UserChecker`), ses jetons sont invalidés et ses abonnements Mercure coupés.
+- Liens d’invitation à usage unique ; pas d’inscription libre.
+- Mercure : uniquement des mises à jour privées, accessibles avec un jeton d’abonnement émis par l’API.
+
+### 7.10 Exceptions
+
+- Toute erreur métier levée par le domaine est une exception **du domaine**, jamais `\LogicException`, `\InvalidArgumentException` ou `\RuntimeException` génériques.
+- `src/Domain/<Domaine>/Exception/<Problème>Exception.php`, `class XException extends \Exception`.
+- Nom qui décrit le problème : `<X>NotFoundException`, `Invalid<X>Exception`, `<X>CannotBe<Action>Exception`…
+- Construite **uniquement** par des constructeurs nommés statiques (`forId()`, `forEntityTypeAndField()`) : jamais de `new XException('…')` à l’endroit où on la lève.
+- Message en français construit par `\sprintf()` avec l’identifiant utile, pour être exploitable dans les journaux.
+- `@throws` déclaré sur les méthodes qui les propagent.
+- Les exceptions techniques du framework restent celles de Symfony (`createAccessDeniedException()`…).
+
+### 7.11 Migrations
+
+- Générées par `bin/console doctrine:migrations:diff`, puis **relues** : le SQL est toujours vérifié avant commit.
+- `getDescription()` renseignée en français.
+- SQL en heredoc `<<<'SQL'`, formaté.
+- `down()` implémentée, ou explicitement irréversible pour les migrations de données.
+
+### 7.12 Console et journaux
+
+- Commande console : `src/Console/Command/<Domaine>/XConsoleCommand.php`, `#[AsCommand(name: 'app:<domaine>:<action>', description: '…')]`, `SymfonyStyle`, `return Command::SUCCESS`. Elle dispatche des commandes Messenger ; la logique est dans les handlers (ex. `app:sync:purge` pour la purge à 90 jours).
+- Journaux par Monolog vers la sortie d’erreur du conteneur, en français. Aucun envoi vers un service extérieur.
+
+---
+
+## 8. Application : Dart / Flutter
+
+### 8.1 Socle
+
+- `analysis_options.yaml` : `package:flutter_lints/flutter.yaml`, plus le mode strict du langage :
+  ```yaml
+  analyzer:
+    language:
+      strict-casts: true
+      strict-inference: true
+      strict-raw-types: true
+  ```
+- `flutter analyze --fatal-infos` : zéro avertissement, zéro information.
+- Formatage par `dart format` sans option, qui gère aussi les virgules finales.
+- Imports par paquet (`package:gollist/…`), pas d’imports relatifs.
+- `final` par défaut pour les variables locales ; `const` partout où c’est possible.
+- Pas de `dynamic` en dehors du décodage JSON, converti aussitôt en modèle typé.
+- Pas d’opérateur `!` sans un commentaire qui justifie l’invariant.
+- Modèles immuables (`copyWith`) ; `sealed class` + `switch` exhaustif pour les familles de types (opérations, résultats). Pas de `default` sur un `switch` exhaustif, pour que le compilateur signale un nouveau cas.
+- Paramètres nommés dès qu’il y a plus de deux paramètres ou un booléen.
+
+### 8.2 Organisation de `lib/`
+
+```
+lib/
+├── core/          # HLC, générateur d’ULID, horloge : Dart pur
+├── parsing/       # grammaire d’interprétation des lignes, normalisation des désignations : Dart pur
+├── merge/         # détection et cumul des doublons : Dart pur
+├── sync/          # file d’opérations, envoi, rattrapage, réconciliation, règles de résolution
+├── data/          # base drift : tables, DAO, migrations du schéma local
+└── features/      # écrans et widgets par fonction : lists, editor, templates, auth, help, onboarding…
+```
+
+`core/`, `parsing/` et `merge/` n’importent **ni Flutter ni drift** : ils se testent avec `dart test`, sans moteur graphique. `sync/` ne dépend de drift et du réseau qu’à travers des interfaces, pour être testé avec des implémentations factices.
+
+### 8.3 Nommage
+
+- Fichiers en `snake_case.dart`, une classe publique principale par fichier, nommée comme le fichier.
+- Types en `PascalCase`, membres, constantes et valeurs d’enum en `lowerCamelCase` (convention Dart, pas de `UPPER_SNAKE_CASE`).
+- Les valeurs envoyées au serveur sont déclarées explicitement (§6) : ne jamais sérialiser avec `.name` ou `runtimeType`.
+
+### 8.4 Base locale (drift)
+
+- Les tables reprennent les entités du serveur et leurs champs de synchronisation (`hlc`, `deletedAt`).
+- L’interface lit la base par des requêtes observées (`watch`) et ne garde pas de copie parallèle de l’état.
+- Toute écriture issue d’une action de l’utilisateur passe par un point d’entrée unique qui écrit l’état local et ajoute l’opération à la file **dans la même transaction**.
+- Toute modification du schéma local incrémente `schemaVersion` et ajoute une étape de migration testée. Une migration ne perd jamais la file d’opérations.
+
+### 8.5 Grammaire d’interprétation (F14) et fusion (F15)
+
+- Fonctions pures et déterministes : même saisie, même résultat, sur tout appareil.
+- Aucune dépendance à la locale de l’appareil ni à `intl` pour le format de sortie : virgule décimale, espace avant l’unité et passage au kilo ou au litre sont codés dans la grammaire.
+- Le catalogue des unités et des contenants (orthographe de référence, singulier, pluriel) est défini à un seul endroit.
+- Une saisie utilisateur ne lève **jamais** d’exception : une ligne non interprétable est renvoyée telle quelle.
+- La désignation n’est jamais modifiée (accord, accents, casse restent ceux de la saisie).
+- Le texte tapé est conservé pour que l’annulation (F13) le restitue.
+
+### 8.6 Interface
+
+- Libellés en français, en dur dans les widgets, avec la typographie du §5.4.
+- Zones tactiles d’au moins 48 dp, utilisable à une main, thèmes clair et sombre.
+- Aucune attente réseau dans le chemin d’une action ; aucun indicateur de chargement pour une action locale.
+- Aucune bulle d’aide ne s’ouvre sans action de l’utilisateur.
+- Widgets courts : extraire un widget dès qu’un `build` devient difficile à relire.
+
+### 8.7 PWA et Android
+
+- Aucune ressource chargée hors de l’instance : moteur de rendu servi localement (`flutter build web --no-web-resources-cdn`), polices embarquées en assets. Vérifier l’onglet réseau du navigateur après chaque changement de dépendance ou de configuration de build.
+- Budget : moins de 5 Mo compressés au premier chargement, mesuré à chaque version (voir le cahier des charges pour la conduite à tenir en cas de dépassement).
+- Fichiers de l’application nommés avec une empreinte de leur contenu ; la page d’entrée et le service worker ne sont jamais mis en cache. Une nouvelle version s’active au lancement suivant, jamais pendant une saisie.
+- Android : `minSdk` 29 (Android 10). Les clés de signature de l’APK ne sont jamais commitées.
+
+---
+
+## 9. Tests
+
+### 9.1 Principes communs
+
+- On teste ce qui est **critique** : moteur de synchronisation, résolution des conflits, grammaire, normalisation, fusion, annulation, migrations du schéma local. Pas la mutabilité des entités ni les accesseurs.
+- Aucun test ne dépend de l’heure réelle, du hasard ou du réseau : horloge, générateur d’ULID et transport sont injectés.
+- Les scénarios hors ligne sont simulés (plusieurs appareils factices, transport factice, ordre d’arrivée contrôlé), sans `sleep`.
+- Noms de test en anglais, décrivant le comportement attendu.
+
+### 9.2 Côté Dart
+
+- `test/` en miroir de `lib/`.
+- Grammaire et normalisation des désignations : **100 % des branches**. Chaque unité, conversion, format de saisie et cas laissé inchangé a son propre cas ; les exemples du cahier des charges sont tous des cas de test.
+- Cas tabulaires (liste d’entrées et de résultats attendus) plutôt que des tests copiés-collés.
+
+### 9.3 Scénarios partagés (`shared/sync-scenarios/`)
+
+- Un fichier JSON par scénario : état initial, opérations par appareil avec leur ordre d’arrivée, état final attendu, notifications d’écrasement attendues.
+- Exécutés par PHPUnit **et** par `flutter test` : une même entrée doit produire le même résultat des deux côtés.
+- Couvrent au minimum chaque ligne du tableau « Règles de résolution automatique » du cahier des charges, la fusion d’articles et les cas de notification.
+
+### 9.4 Côté PHP
+
+- PHPUnit dans `tests/`, en miroir de `src/`.
+- Méthodes en camelCase préfixées par `test` (`testRejectsAnOperationOnADeletedItem`).
+- Assertions statiques : `self::assertSame()`.
+- Jeux de données par `#[DataProvider]`.
+- Contrairement à l’usage courant, les handlers du domaine `Sync` sont testés : ils portent le cœur du produit.
+
+---
+
+## 10. Décisions ouvertes
+
+Ne rien trancher seul : poser la question, puis mettre à jour ce fichier une fois la décision prise.
+
+1. **Stockage du `hlc` par champ** : une colonne par champ synchronisé, ou un objet JSON par entité.
+2. **Représentation des positions fractionnaires** (catégories, articles, listes) : chaîne d’indexation fractionnaire ou nombre.
+3. **Jetons de session** : jeton opaque stocké haché en base ou JWT avec liste de révocation ; transmission par en-tête ou par cookie (un cookie impose une protection CSRF).
+4. **Gestion d’état Flutter** (Riverpod, Bloc, autre).
+5. **Fusion automatique des doublons créés hors ligne** : cette règle de résolution compare des libellés normalisés, alors que le serveur « n’interprète rien ». Décider où elle s’exécute ; si c’est en PHP, la normalisation y est dupliquée et couverte par les scénarios partagés.
+6. **Proxy inverse** HTTPS du `compose.yaml`.
