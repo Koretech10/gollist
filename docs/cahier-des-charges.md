@@ -360,7 +360,7 @@ refactor(sync): extrait le calcul de l'horodatage hybride
 
 Toute modification de l’interprétation des lignes ou de la fusion d’articles arrive dans le même commit que les cas de test qui la couvrent ; un commit qui fait baisser la couverture de la grammaire ou de la normalisation est refusé en revue.
 
-Toute modification d’un comportement visible par l’utilisateur met à jour l’aide intégrée dans le même commit.
+Une fois l’aide intégrée créée, toute modification d’un comportement visible par l’utilisateur la met à jour dans le même commit. L’aide est rédigée en une fois, pour toutes les fonctions déjà livrées, à l’avant-dernière étape de la V1 (voir le plan de développement).
 
 ## Feuille de route
 
