@@ -384,7 +384,7 @@ Nommage des bus injectés :
 - Construite **uniquement** par des constructeurs nommés statiques (`forId()`, `forEntityTypeAndField()`) : jamais de `new XException('…')` à l’endroit où on la lève.
 - Message en français construit par `\sprintf()` avec l’identifiant utile, pour être exploitable dans les journaux.
 - `@throws` déclaré sur les méthodes qui les propagent.
-- Les exceptions techniques du framework restent celles de Symfony (`createAccessDeniedException()`…).
+- Les exceptions techniques du framework restent celles de Symfony (`AccessDeniedHttpException`, `ServiceUnavailableHttpException`…), qu’API Platform convertit au format d’erreur de l’API.
 
 ### 7.11 Migrations
 
