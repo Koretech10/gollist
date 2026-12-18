@@ -14,17 +14,31 @@ Règles de découpage :
 
 ## Lot 0 — Poste de développement et socle
 
-Objectif : `make up`, `make check` et le lancement de l’application sur un émulateur ou un téléphone fonctionnent sur un poste où seul Android Studio est installé.
+Objectif : depuis un poste **vierge**, un développeur sait ce qui lui manque, l’installe en suivant des instructions précises, puis `make up`, `make check` et le lancement de l’application sur un émulateur ou un téléphone fonctionnent.
 
-État du poste constaté : Android Studio et son SDK Android sont présents, ainsi que `git`, `make`, `curl` et Google Chrome. **Flutter et Docker manquent** ; `adb` existe dans le SDK mais n’est pas dans le `PATH`. PHP, Composer et PostgreSQL ne s’installent **pas** sur le poste : ils tournent dans les conteneurs.
+Hypothèses : Linux de la famille Debian/Ubuntu (dont Zorin OS) pour les instructions détaillées ; sur une autre distribution, le diagnostic fonctionne et renvoie vers la documentation officielle de chaque outil. Seuls un shell `bash` et `git` (pour cloner le dépôt) sont supposés présents. PHP, Composer et PostgreSQL ne s’installent **pas** sur le poste : ils tournent dans les conteneurs.
+
+Outils vérifiés, avec leur version minimale :
+
+| Outil | Rôle | Point de contrôle |
+|---|---|---|
+| `make`, `curl`, `unzip`, `xz-utils` | Commandes du dépôt, téléchargements, archive Flutter | Présence |
+| Docker Engine et plugin Compose | Serveur PHP, PostgreSQL, Mercure | Compose ≥ 2.24 (`env_file` facultatif) ; `docker` utilisable sans `sudo` (groupe `docker`) |
+| Android Studio | SDK Android, émulateur, JDK embarqué | Présence |
+| SDK Android | Compilation et déploiement Android | `ANDROID_HOME`, `platform-tools` (`adb`), `cmdline-tools`, `build-tools`, une plateforme Android, licences acceptées |
+| Flutter (canal stable) | Client Android et PWA | Version fixée par le dépôt ; `flutter` dans le `PATH` |
+| Google Chrome ou Chromium | PWA en développement (`flutter run -d chrome`) | Présence ou `CHROME_EXECUTABLE` |
+| KVM | Émulateur Android accéléré | `/dev/kvm` accessible (groupe `kvm`) |
+| Règles udev Android | Téléphone en débogage USB | Téléphone visible par `adb devices` sans `sudo` |
 
 | PR | Contenu | Comment tester |
 |---|---|---|
-| 0.1 | `docs/installation.md` : Docker Engine et plugin Compose, Flutter (archive officielle ou plugin Flutter d’Android Studio), ajout de Flutter et des outils du SDK au `PATH`, licences Android, émulateur Android 10+, débogage USB d’un téléphone (règles udev). Cible `make doctor` qui vérifie chaque outil et sa version. | Suivre la doc sur le poste ; `make doctor` passe au vert ; `adb devices` liste l’émulateur et le téléphone. |
-| 0.2 | `compose.yaml` : conteneur `php` FrankenPHP (modèle Docker officiel de Symfony) et PostgreSQL, qui lisent `server/.env` puis `server/.env.local` par `env_file`. Squelette Symfony dans `server/`, `server/.env` complet avec valeurs par défaut, `server/.env.local` ignoré par Git. Route `GET /api/health`. Cibles `make up` / `down`. | Sans `.env.local`, `make up` puis `curl -k https://localhost/api/health` renvoie `{"status":"ok"}` ; un mot de passe changé dans `.env.local` est pris en compte par PostgreSQL et Symfony. |
-| 0.3 | Outillage qualité serveur : PHPStan niveau max et extensions, `.php-cs-fixer.dist.php`, PHPUnit, `.editorconfig`. Un premier test fonctionnel sur `/api/health`. | `make server-check` passe ; casser volontairement le style fait échouer le hook. |
-| 0.4 | Squelette Flutter dans `client/` (Android et web), `analysis_options.yaml` strict, `minSdk` 29, organisation `lib/` du §8.3, thèmes clair et sombre, écran d’accueil « Gollist ». | `make client-check` passe ; `flutter run` affiche l’écran sur l’émulateur et sur le téléphone. |
-| 0.5 | Riverpod et drift : base locale vide (`schemaVersion` 1), injection par providers, test de migration vide. | `make client-check` ; l’application démarre toujours. |
+| 0.1 | `docs/installation.md` : parcours d’installation dans l’ordre, depuis un poste vierge, une section par outil du tableau ci-dessus (commandes pour Debian/Ubuntu, liens officiels pour les autres systèmes), puis création d’un émulateur Android 10+ et activation du débogage USB sur un téléphone. | Suivre la doc sur un poste ou une machine virtuelle vierge. |
+| 0.2 | `scripts/doctor.sh` et `make doctor` : détecte chaque outil, sa version et son réglage (groupes, `PATH`, licences), affiche ✓ ou ✗, et pour chaque ✗ la commande à lancer ou la section de `docs/installation.md` à suivre. N’installe rien et n’utilise jamais `sudo`. Lançable sans `make`, puisque `make` peut lui-même manquer. Code de sortie non nul s’il manque un outil indispensable. Termine par `flutter doctor` quand Flutter est présent. | Sur le poste actuel : le diagnostic correspond à la réalité. Avec un `PATH` réduit (`env PATH=/usr/bin:/bin scripts/doctor.sh`) : Flutter et Docker sont signalés absents, avec leurs instructions. |
+| 0.3 | `compose.yaml` : conteneur `php` FrankenPHP (modèle Docker officiel de Symfony) et PostgreSQL, qui lisent `server/.env` puis `server/.env.local` par `env_file`. Squelette Symfony dans `server/`, `server/.env` complet avec valeurs par défaut, `server/.env.local` ignoré par Git. Route `GET /api/health`. Cibles `make up` / `down`, qui lancent d’abord le diagnostic de Docker. | Sans `.env.local`, `make up` puis `curl -k https://localhost/api/health` renvoie `{"status":"ok"}` ; un mot de passe changé dans `.env.local` est pris en compte par PostgreSQL et Symfony. |
+| 0.4 | Outillage qualité serveur : PHPStan niveau max et extensions, `.php-cs-fixer.dist.php`, PHPUnit, `.editorconfig`. Un premier test fonctionnel sur `/api/health`. | `make server-check` passe ; casser volontairement le style fait échouer le hook. |
+| 0.5 | Squelette Flutter dans `client/` (Android et web), version de Flutter fixée (contrainte du `pubspec.yaml`, vérifiée par `make doctor`), `analysis_options.yaml` strict, `minSdk` 29, organisation `lib/` du §8.3, thèmes clair et sombre, écran d’accueil « Gollist ». | `make client-check` passe ; `flutter run` affiche l’écran sur l’émulateur et sur le téléphone. |
+| 0.6 | Riverpod et drift : base locale vide (`schemaVersion` 1), injection par providers, test de migration vide. | `make client-check` ; l’application démarre toujours. |
 
 Dépendances prévues : Symfony (squelette, `symfony/uid`, `symfony/clock`, Doctrine, `symfony/mercure-bundle`), PHPStan et ses extensions, PHP-CS-Fixer, PHPUnit ; `flutter_riverpod`, `drift`, `drift_flutter`, `build_runner`, `drift_dev`.
 
