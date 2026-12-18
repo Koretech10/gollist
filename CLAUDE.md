@@ -80,6 +80,8 @@ Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dan
 | `make hooks` | Active le hook pre-commit du dépôt (`git config core.hooksPath .githooks`). À lancer une fois après le clonage. |
 | `make server-check` | Vérifie le serveur, dans un conteneur jetable : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max), tests (PHPUnit, sur la base de test créée au besoin). Lancé par le hook quand un commit touche `server/`. |
 | `make server-fix` | Corrige le style du serveur (PHP-CS-Fixer). |
+| `make client-check` | Vérifie le client, avec le Flutter du poste : format (`dart format`), analyse statique (`flutter analyze --fatal-infos`), tests (`flutter test`). Lancé par le hook quand un commit touche `client/`. |
+| `make client-fix` | Corrige le format du client (`dart format`). |
 
 ---
 

@@ -8,10 +8,15 @@
 set -e
 
 # --no-renames : un fichier déplacé apparaît sous son ancien et son nouveau
-# chemin, pour qu'un déplacement hors de server/ soit vérifié.
+# chemin, pour qu'un déplacement hors de server/ ou de client/ soit vérifié.
 staged_files="$(git diff --cached --name-only --no-renames)"
 
 if printf '%s\n' "$staged_files" | grep -q '^server/'; then
     echo 'Commit touchant server/ : make server-check'
     make --no-print-directory server-check
+fi
+
+if printf '%s\n' "$staged_files" | grep -q '^client/'; then
+    echo 'Commit touchant client/ : make client-check'
+    make --no-print-directory client-check
 fi

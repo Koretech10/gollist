@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor hooks up down server-check server-fix
+.PHONY: help doctor hooks up down server-check server-fix client-check client-fix
 
 help: ## Liste les commandes disponibles
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -48,3 +48,13 @@ server-check: server/vendor/autoload.php ## Vérifie le serveur : style, PHPStan
 
 server-fix: server/vendor/autoload.php ## Corrige le style du serveur (PHP-CS-Fixer)
 	@$(PHP_RUN) --no-deps php vendor/bin/php-cs-fixer fix --config=config/checkers/php-cs-fixer.php
+
+# Flutter tourne sur le poste (voir docs/installation-poste-dev.md).
+# Format, analyse statique sans aucune information tolérée, puis tests.
+client-check: ## Vérifie le client : format, analyse statique, tests
+	@cd client && dart format --output=none --set-exit-if-changed . \
+		&& flutter analyze --fatal-infos \
+		&& flutter test
+
+client-fix: ## Corrige le format du client (dart format)
+	@cd client && dart format .
