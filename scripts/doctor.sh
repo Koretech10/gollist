@@ -137,6 +137,23 @@ check_base_tools() {
     check_base_tool curl curl
     check_base_tool unzip unzip
     check_base_tool xz xz-utils
+    check_base_tool zip zip
+    check_glu_library
+}
+
+# libglu1-mesa est une bibliothèque, sans commande : on cherche son fichier,
+# aux emplacements des distributions courantes.
+check_glu_library() {
+    local glu_library_path
+    for glu_library_path in /usr/lib/*/libGLU.so.1 /usr/lib64/libGLU.so.1 /usr/lib/libGLU.so.1; do
+        if [ -e "$glu_library_path" ]; then
+            report_ok 'libglu1-mesa' "$glu_library_path"
+            return
+        fi
+    done
+    report_missing required 'libglu1-mesa' 'bibliothèque libGLU.so.1 absente' '1' \
+        'sudo apt install libglu1-mesa' \
+        'installez la bibliothèque GLU de Mesa avec le gestionnaire de paquets de votre distribution'
 }
 
 check_docker() {
