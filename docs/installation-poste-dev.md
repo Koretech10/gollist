@@ -8,6 +8,12 @@ Ce guide part d’un poste **vierge** et installe, dans l’ordre, tout ce qu’
 
 Les commandes sont à lancer dans un terminal, dans l’ordre des sections. Trois sections ajoutent votre compte à un groupe système (`docker`, `kvm`, `plugdev`) : un groupe n’est pris en compte que par les programmes lancés après lui. Une simple déconnexion ne suffit pas toujours : sous GNOME, les terminaux peuvent garder les anciens groupes. **Redémarrez le poste** une fois, à la fin de la section 8, avant les vérifications.
 
+À tout moment, depuis le dossier du dépôt, le diagnostic indique ce qui manque encore et la section à suivre. Il n’installe rien et se lance sans `make`, qui peut lui-même manquer au début :
+
+```bash
+bash scripts/doctor.sh
+```
+
 Sommaire :
 
 1. [Outils de base](#1-outils-de-base)
@@ -444,7 +450,13 @@ Le téléphone apparaît avec l’état `device`. En cas de problème :
 
 ## 11. Vérification finale
 
-Dans un nouveau terminal, après le redémarrage :
+Dans un nouveau terminal, après le redémarrage, depuis le dossier du dépôt :
+
+```bash
+make doctor
+```
+
+Le diagnostic se termine par « Tous les outils indispensables sont prêts. », puis par la sortie de `flutter doctor`. Vérifiez ensuite le fonctionnement réel des outils :
 
 ```bash
 docker run --rm hello-world
