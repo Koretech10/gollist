@@ -28,7 +28,7 @@ class HlcFactoryTest extends TestCase
     {
         $hlc = $this->hlcFactory->next(lastHlc: null);
 
-        self::assertSame(self::START_MILLISECONDS.'-0000-'.self::LOCAL_DEVICE_ID, (string) $hlc);
+        self::assertSame(\sprintf('%d-0000-%s', self::START_MILLISECONDS, self::LOCAL_DEVICE_ID), (string) $hlc);
     }
 
     public function testNextIncrementsTheCounterWithinTheSameMillisecond(): void
@@ -132,14 +132,14 @@ class HlcFactoryTest extends TestCase
     {
         $lastHlc = $this->hlcFactory->receive(lastHlc: null, remoteHlc: self::remoteHlc(self::START_MILLISECONDS, 3));
 
-        self::assertSame(self::START_MILLISECONDS.'-0004-'.self::LOCAL_DEVICE_ID, (string) $lastHlc);
+        self::assertSame(\sprintf('%d-0004-%s', self::START_MILLISECONDS, self::LOCAL_DEVICE_ID), (string) $lastHlc);
     }
 
     public function testReceiveReachesTheLastRepresentableHlc(): void
     {
         $lastHlc = $this->hlcFactory->receive(lastHlc: null, remoteHlc: self::remoteHlc(Hlc::MAX_MILLISECONDS, Hlc::MAX_COUNTER - 1));
 
-        self::assertSame('9999999999999-9999-'.self::LOCAL_DEVICE_ID, (string) $lastHlc);
+        self::assertSame(\sprintf('9999999999999-9999-%s', self::LOCAL_DEVICE_ID), (string) $lastHlc);
     }
 
     public function testReceiveRejectsARemoteHlcAtTheLastRepresentableHlc(): void

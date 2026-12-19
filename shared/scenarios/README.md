@@ -9,6 +9,7 @@ Un dossier par domaine (`sync/`…), puis un dossier par famille de scénarios, 
 | Dossier | Ce qu’il vérifie | Lu par |
 |---|---|---|
 | `sync/hlc/` | Échange de HLC entre appareils (`HlcFactory`) : création d’un HLC (`next`) et réception d’un HLC distant (`receive`) | `server/tests/Shared/Scenario/Sync/HlcExchangeScenarioTest.php`, `client/test/shared/scenario/sync/hlc_exchange_scenario_test.dart` |
+| `sync/resolution/` | Résolution des modifications concurrentes, champ par champ (`FieldResolver`) : la plus récente gagne | `server/tests/Shared/Scenario/Sync/FieldResolutionScenarioTest.php`, `client/test/shared/scenario/sync/field_resolution_scenario_test.dart` |
 
 ## `sync/hlc/`
 
@@ -42,3 +43,43 @@ Un ou plusieurs appareils, puis une suite d’étapes jouées dans l’ordre. Ch
 - Résultat attendu, l’un ou l’autre :
   - `expectedHlc` : le HLC obtenu ;
   - `expectedError` : l’erreur levée, `hlcOverflow` (le HLC suivant ne tient plus dans le format) ou `invalidHlc` (HLC distant mal formé).
+
+## `sync/resolution/`
+
+L’état initial de quelques champs, puis les opérations, dans l’ordre où elles arrivent, et l’état attendu une fois toutes appliquées. Chaque opération est résolue face à la valeur détenue de son champ : si elle gagne, elle en remplace la valeur et le HLC.
+
+```json
+{
+    "description": "Deux appareils modifient le même champ : la plus récente gagne, même arrivée en premier",
+    "initialState": [
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "label",
+            "value": "2 L lait",
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    ],
+    "operations": [
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "label",
+            "value": "1 pack lait",
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
+        }
+    ],
+    "expectedState": [
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "label",
+            "value": "1 pack lait",
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
+        }
+    ]
+}
+```
+
+- `initialState`, `expectedState` : un objet par champ, décrit une seule fois : l’entité (`entityType`, `entityId`), le nom du champ (`field`), sa valeur (`value` : texte, booléen, nombre ou `null`) et le HLC de cette valeur (`hlc`). L’état attendu décrit les mêmes champs que l’état initial.
+- `operations` : les modifications, dans leur ordre d’arrivée, avec les mêmes clés : `value` et `hlc` sont la nouvelle valeur et son HLC. Une opération ne vise qu’un champ de l’état initial.

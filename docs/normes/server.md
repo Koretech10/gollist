@@ -14,6 +14,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 - PHPStan **niveau max** + `strict-rules` + `phpstan-doctrine` + `phpstan-symfony` + `deprecation-rules`. Toute nouvelle erreur est corrigée, pas ignorée ni ajoutée à une baseline.
 - **Comparaisons Yoda** : `null === $value`, `false === $isChecked`.
 - Fonctions natives préfixées d’un antislash : `\sprintf()`, `\array_map()`, `\str_starts_with()`.
+- Chaînes composées par `\sprintf()`, jamais par concaténation avec `.` : `\sprintf('%s-%s', $prefix, $deviceId)`, pas `$prefix.'-'.$deviceId`.
 - Virgule finale sur toutes les listes multi-lignes (arguments, paramètres, tableaux).
 - Promotion de propriétés dans les constructeurs ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
 - Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
@@ -36,7 +37,7 @@ Domaines : `Core` (transversal et technique : santé du serveur, horloge, ULID�
 | Dossier du domaine | Contenu |
 |---|---|
 | `Entity/` | Entités Doctrine |
-| `Enum/` | Enums PHP adossés `string` |
+| `Enum/` | Enums PHP *backed* |
 | `Command/` + `CommandHandler/` | Écritures (bus `command.bus`) |
 | `Query/` + `QueryHandler/` | Lectures complexes (bus `query.bus`), si besoin |
 | `ApiResource/` | Ressources API Platform qui ne sont pas des entités (`Health`, `Snapshot`) |
@@ -44,8 +45,7 @@ Domaines : `Core` (transversal et technique : santé du serveur, horloge, ULID�
 | `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
 | `ApiProcessor/` | *Processors* API Platform : écritures, qui dispatchent une commande |
 | `Exception/` | Exceptions du domaine |
-| `Resolver/`… | Services purs du moteur de synchronisation (`Sync` uniquement) |
-| `Util/` | Utilitaires purs (horloge dans `Core`) |
+| `Util/` | Utilitaires purs : horloge dans `Core`, règles de résolution du moteur de synchronisation (`FieldResolver`) dans `Sync` |
 | `Factory/` | Fabriques sans mémoire d’objets-valeurs (`HlcFactory` dans `Sync`) : un état qui doit durer va en base |
 | `ValueObject/` | Objets-valeurs : immuables, sans identité, valides dès leur construction et égaux à valeurs égales (`Hlc`) |
 
@@ -96,7 +96,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 
 ## 5. Enums
 
-- Toujours *backed* `string`, cas en `UPPER_SNAKE_CASE`, valeurs en `lower_snake_case`, sauf quand la valeur fait partie du protocole (`commun.md` §2) : elle reprend alors exactement la valeur du protocole.
+- Toujours *backed*, par une valeur scalaire : `string` ou `int`, les seuls types que PHP accepte. Cas en `UPPER_SNAKE_CASE` ; valeurs `string` en `lower_snake_case`, sauf quand la valeur fait partie du protocole (`commun.md` §2) : elle reprend alors exactement la valeur du protocole.
 - Libellé éventuel porté par l’enum (`label(): string`, en français) via `match`.
 
 ## 6. Commandes et handlers (Messenger)

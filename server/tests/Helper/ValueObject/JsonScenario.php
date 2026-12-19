@@ -117,6 +117,23 @@ readonly class JsonScenario
     }
 
     /**
+     * Une valeur JSON simple : texte, booléen, nombre ou null, comme la
+     * valeur d’un champ dans une opération. La clé doit être présente.
+     */
+    public function getNullableScalar(string $key): string|int|float|bool|null
+    {
+        if (!$this->has($key)) {
+            throw new \UnexpectedValueException(\sprintf('%s : clé « %s » manquante.', $this->context, $key));
+        }
+        $propertyValue = $this->properties[$key];
+        if (null !== $propertyValue && !\is_scalar($propertyValue)) {
+            throw new \UnexpectedValueException(\sprintf('%s : texte, booléen, nombre ou null attendu pour « %s ».', $this->context, $key));
+        }
+
+        return $propertyValue;
+    }
+
+    /**
      * Un objet JSON dont chaque valeur est un objet, par exemple les
      * appareils d’un scénario, rangés par nom.
      *
