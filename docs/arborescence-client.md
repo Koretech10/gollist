@@ -1,6 +1,6 @@
 # Gollist — Arborescence du client Flutter
 
-Ce document présente le dossier `client/` à un développeur Symfony : à quoi sert chaque fichier, et son équivalent côté serveur quand il en a un. Les règles de codage du client sont dans `CLAUDE.md` §8, et l’organisation cible de `lib/` au §8.3.
+Ce document présente le dossier `client/` à un développeur Symfony : à quoi sert chaque fichier, et son équivalent côté serveur quand il en a un. Les normes de codage du client sont dans `docs/normes/client.md`, et l’organisation cible de `lib/` à son §3.
 
 ## Vue d’ensemble
 
@@ -12,6 +12,7 @@ client/
 ├── pubspec.lock              # versions exactes installées         ≈ composer.lock
 ├── analysis_options.yaml     # règles de l’analyse statique        ≈ phpstan.neon
 ├── .metadata                 # version de Flutter qui a créé le projet (géré par Flutter)
+├── CLAUDE.md                 # charge docs/normes/client.md pour l’agent qui travaille dans client/
 ├── .gitignore
 ├── .dart_tool/               # index des paquets et caches des outils · ignoré
 ├── build/                    # fichiers compilés, dont l’APK        ≈ var/cache/ · ignoré
@@ -110,7 +111,7 @@ Tout peut être supprimé sans risque : la commande suivante le recrée. Les paq
 
 ## Organisation à venir de `lib/`
 
-Les prochains lots ajoutent, comme le décrit `CLAUDE.md` §8.3 :
+Les prochains lots ajoutent, comme le décrit `docs/normes/client.md` §3 :
 
 | Dossier | Contenu | Équivalent serveur |
 |---|---|---|

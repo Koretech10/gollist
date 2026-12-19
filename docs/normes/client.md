@@ -1,0 +1,111 @@
+# Gollist — Normes du client (Dart / Flutter)
+
+Chargées par `client/CLAUDE.md` quand on travaille dans `client/`. Elles complètent les normes communes (`commun.md`).
+
+---
+
+## 1. Socle
+
+- `analysis_options.yaml` : `package:flutter_lints/flutter.yaml`, plus le mode strict du langage :
+  ```yaml
+  analyzer:
+    language:
+      strict-casts: true
+      strict-inference: true
+      strict-raw-types: true
+  ```
+- `flutter analyze --fatal-infos` : zéro avertissement, zéro information.
+- Formatage par `dart format` sans option, qui gère aussi les virgules finales.
+- Imports par paquet (`package:gollist/…`), pas d’imports relatifs.
+- `final` par défaut pour les variables locales ; `const` partout où c’est possible.
+- Pas de `dynamic` en dehors du décodage JSON, converti aussitôt en modèle typé.
+- Pas d’opérateur `!` sans un commentaire qui justifie l’invariant.
+- Modèles immuables (`copyWith`) ; `sealed class` + `switch` exhaustif pour les familles de types (opérations, résultats). Pas de `default` sur un `switch` exhaustif, pour que le compilateur signale un nouveau cas.
+- Paramètres nommés dès qu’il y a plus de deux paramètres ou un booléen.
+
+## 2. Lisibilité pour un développeur PHP
+
+Application de `commun.md` §1.8 au Dart :
+
+- Types déclarés sur toutes les signatures publiques et les propriétés ; l’inférence (`final`) seulement pour une variable locale dont le type se lit à droite du `=`.
+- `async` / `await` plutôt que `.then()`. Les `Stream` se limitent aux requêtes observées de drift et à l’abonnement Mercure.
+- Une boucle `for` ou un `if` plutôt qu’une chaîne de plus de deux `map` / `where` / `fold`, ou qu’un ternaire imbriqué. Les `if` et `for` dans les listes de widgets restent permis (usage normal de Flutter).
+- Pas de cascade `..` hors des constructions d’objets simples ; pas de méthode d’extension, de surcharge d’opérateur (sauf `==` et `hashCode`), de mixin (sauf ceux imposés par Flutter) ni de `late` sans nécessité justifiée.
+- Constructeurs nommés pour les fabriques (`Operation.fromJson()`), comme les constructeurs statiques nommés en PHP.
+- Pas de génération de code hors drift sans validation (pas de `freezed`, `json_serializable`…) : `copyWith`, `fromJson` et `toJson` s’écrivent à la main.
+
+## 3. Organisation de `lib/`
+
+Même découpage que le serveur (`server.md` §2), quand il a un sens côté client. `docs/arborescence-client.md` présente le reste de `client/` et ses équivalents Symfony :
+
+```
+lib/
+├── main.dart                 # point d’entrée : lance GollistApp
+├── gollist_app.dart          # racine de l’application : thèmes, écran d’accueil
+├── domain/
+│   ├── sync/                 # opérations, HLC, file d’opérations, rattrapage, réconciliation
+│   │   ├── entity/           # tables drift (équivalent des entités Doctrine)
+│   │   ├── enum/
+│   │   ├── command/          # actions de l’utilisateur : classes immuables
+│   │   ├── command_handler/  # écrivent l’état local et l’opération (§5)
+│   │   ├── exception/
+│   │   ├── clock/            # Dart pur : HLC, horloge, générateur d’ULID
+│   │   └── resolver/         # Dart pur : règles de résolution (scénarios partagés)
+│   ├── shopping_list/        # listes, catégories, articles ; mêmes sous-dossiers, plus :
+│   │   ├── parsing/          # Dart pur : grammaire F14, normalisation des désignations
+│   │   └── merge/            # Dart pur : détection et cumul des doublons F15
+│   ├── template/
+│   └── user/
+├── repository/<domaine>/     # requêtes drift (équivalent des repositories Doctrine)
+├── database/                 # base drift : déclaration, migrations du schéma local
+├── api/                      # transport : client HTTP, abonnement Mercure
+└── ui/<domaine>/             # écrans et widgets (rôle des contrôleurs) ; plus core/ (thème, écrans transversaux), help/ et onboarding/
+```
+
+- Pas de bus côté client : l’écran appelle directement le handler injecté, qui expose une seule méthode `call()`.
+- Nommage des commandes, handlers et exceptions identique à `server.md` §3 (`CheckItemCommand`, `CheckItemCommandHandler`, `UnknownSyncFieldException`) ; noms de fichiers en `snake_case`.
+- `clock/`, `resolver/`, `parsing/` et `merge/` n’importent **ni Flutter ni drift** : ils ne manipulent que des valeurs. Le reste de `sync/` ne dépend de drift et du réseau qu’à travers des interfaces, pour être testé avec des implémentations factices.
+- Tous les tests se lancent avec `flutter test`, y compris ceux du Dart pur.
+
+## 4. Nommage
+
+- Fichiers en `snake_case.dart`, une classe publique principale par fichier, nommée comme le fichier.
+- Types en `PascalCase`, membres, constantes et valeurs d’enum en `lowerCamelCase` (convention Dart, pas de `UPPER_SNAKE_CASE`).
+- Les valeurs envoyées au serveur sont déclarées explicitement (`commun.md` §2) : ne jamais sérialiser avec `.name` ou `runtimeType`.
+
+## 5. Base locale (drift)
+
+- Les tables reprennent les entités du serveur et leurs champs de synchronisation (une colonne `<champ>Hlc` par champ synchronisé, `deletedAt`, voir `CLAUDE.md` §7).
+- L’interface lit la base par des requêtes observées (`watch`) et ne garde pas de copie parallèle de l’état.
+- Les handlers de commande n’écrivent jamais directement dans les tables synchronisées : ils passent tous par un même service de `domain/sync/`, qui écrit l’état local et ajoute l’opération à la file **dans la même transaction**.
+- Toute modification du schéma local incrémente `schemaVersion` et ajoute une étape de migration testée. Une migration ne perd jamais la file d’opérations.
+
+## 6. Grammaire d’interprétation (F14) et fusion (F15)
+
+- Fonctions pures et déterministes : même saisie, même résultat, sur tout appareil.
+- Aucune dépendance à la locale de l’appareil ni à `intl` pour le format de sortie : virgule décimale, espace avant l’unité et passage au kilo ou au litre sont codés dans la grammaire.
+- Le catalogue des unités et des contenants (orthographe de référence, singulier, pluriel) est défini à un seul endroit.
+- Une saisie utilisateur ne lève **jamais** d’exception : une ligne non interprétable est renvoyée telle quelle.
+- La désignation n’est jamais modifiée (accord, accents, casse restent ceux de la saisie).
+- Le texte tapé est conservé pour que l’annulation (F13) le restitue.
+
+## 7. Interface
+
+- Libellés en français, en dur dans les widgets, avec la typographie de `commun.md` §1.4.
+- Zones tactiles d’au moins 48 dp, utilisable à une main, thèmes clair et sombre.
+- Aucune attente réseau dans le chemin d’une action ; aucun indicateur de chargement pour une action locale.
+- Aucune bulle d’aide ne s’ouvre sans action de l’utilisateur.
+- Widgets courts : extraire un widget dès qu’un `build` devient difficile à relire.
+
+## 8. PWA et Android
+
+- Aucune ressource chargée hors de l’instance : moteur de rendu servi localement (`flutter build web --no-web-resources-cdn`), polices embarquées en assets. Vérifier l’onglet réseau du navigateur après chaque changement de dépendance ou de configuration de build.
+- Budget : moins de 5 Mo compressés au premier chargement, mesuré à chaque version (voir le cahier des charges pour la conduite à tenir en cas de dépassement).
+- Fichiers de l’application nommés avec une empreinte de leur contenu ; la page d’entrée et le service worker ne sont jamais mis en cache. Une nouvelle version s’active au lancement suivant, jamais pendant une saisie.
+- Android : `minSdk` 29 (Android 10). Les clés de signature de l’APK ne sont jamais commitées.
+
+## 9. Tests
+
+- `test/` en miroir de `lib/`.
+- Grammaire et normalisation des désignations : **100 % des branches**. Chaque unité, conversion, format de saisie et cas laissé inchangé a son propre cas ; les exemples du cahier des charges sont tous des cas de test.
+- Cas tabulaires (liste d’entrées et de résultats attendus) plutôt que des tests copiés-collés.

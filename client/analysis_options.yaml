@@ -1,4 +1,4 @@
-# Analyse statique du client (CLAUDE.md §8.1) : lints Flutter et mode
+# Analyse statique du client (docs/normes/client.md §1) : lints Flutter et mode
 # strict du langage. « flutter analyze --fatal-infos » ne tolère aucun
 # avertissement ni aucune information.
 include: package:flutter_lints/flutter.yaml
