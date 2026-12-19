@@ -21,7 +21,8 @@ client/
 │   └── ui/                   # écrans et widgets, par domaine      ≈ contrôleurs et templates Twig
 │
 ├── test/                     # tests, en miroir de lib/            ≈ tests/
-│   └── helpers/              # utilitaires utilisés uniquement par les tests
+│   ├── helpers/              # utilitaires des tests               ≈ tests/Helper/
+│   └── shared/scenario/      # scénarios partagés, hors miroir     ≈ tests/Shared/Scenario/
 │
 ├── android/                  # coquille de l’application Android (voir plus bas)
 └── web/                      # coquille de la PWA                   ≈ public/ (voir plus bas)
@@ -56,7 +57,14 @@ Toute modification d’une table incrémente `schemaVersion` et ajoute une étap
 
 `test/` reprend l’arborescence de `lib/`, mais seulement pour les fichiers de test (`*_test.dart`) : le test de `lib/domain/core/util/ulid.dart` est `test/domain/core/util/ulid_test.dart`.
 
-`test/helpers/` contient des utilitaires utilisés uniquement par les tests, jamais par l’application : des implémentations factices qui rendent un test déterministe, comme `FixedClock`, une horloge qui renvoie l’heure qu’on lui donne. Ils ne contiennent aucun test.
+`test/helpers/` contient des utilitaires utilisés uniquement par les tests, jamais par l’application, rangés comme dans le domaine :
+
+- des implémentations factices qui rendent un test déterministe, comme `FixedClock`, une horloge qui renvoie l’heure qu’on lui donne ;
+- dans `value_object/`, des objets-valeurs : `JsonScenario`, qui lit un scénario partagé, et les classes qui décrivent les cas d’un test tabulaire, comme `HlcPairCase` (un fichier par classe, `docs/normes/client.md` §4).
+
+Ils ne contiennent que leurs propres tests : un utilitaire dont une erreur fausserait d’autres tests a son test à côté de lui (`json_scenario_test.dart` à côté de `json_scenario.dart`).
+
+`test/shared/scenario/` fait exception au miroir : ses tests jouent les scénarios partagés de `shared/scenarios/`, les mêmes fichiers JSON que le serveur, et vérifient donc un contrat commun au Dart et au PHP plutôt qu’une classe de `lib/`.
 
 ## `android/` et `web/` sont des coquilles
 
