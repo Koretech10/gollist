@@ -4,6 +4,8 @@ Cas JSON exécutés par les tests PHP **et** Dart (`docs/normes/commun.md` §3.2
 
 Un dossier par domaine (`sync/`…), puis un dossier par famille de scénarios, et un fichier par scénario, nommé en anglais et en kebab-case. Les noms des clés JSON sont en anglais, les descriptions en français. Chaque fichier porte une clé `description` : elle sert de nom au test, des deux côtés.
 
+`make check` les joue des deux côtés, et le hook pre-commit le fait dès qu’un commit touche `shared/`.
+
 | Dossier | Ce qu’il vérifie | Lu par |
 |---|---|---|
 | `sync/hlc/` | Échange de HLC entre appareils (`HlcFactory`) : création d’un HLC (`next`) et réception d’un HLC distant (`receive`) | `server/tests/Shared/Scenario/Sync/HlcExchangeScenarioTest.php`, `client/test/shared/scenario/sync/hlc_exchange_scenario_test.dart` |
