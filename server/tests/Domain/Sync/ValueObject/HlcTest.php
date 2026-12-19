@@ -17,13 +17,13 @@ class HlcTest extends TestCase
     {
         $hlc = new Hlc(milliseconds: 42, counter: 7, deviceId: self::DEVICE_ID);
 
-        self::assertSame('0000000000042-0007-'.self::DEVICE_ID, (string) $hlc);
+        self::assertSame(\sprintf('0000000000042-0007-%s', self::DEVICE_ID), (string) $hlc);
         self::assertSame(45, \strlen((string) $hlc));
     }
 
     public function testIsReadBackIdentically(): void
     {
-        $formattedHlc = '1734567890123-0012-'.self::DEVICE_ID;
+        $formattedHlc = \sprintf('1734567890123-0012-%s', self::DEVICE_ID);
 
         $hlc = Hlc::fromString($formattedHlc);
 
@@ -47,13 +47,13 @@ class HlcTest extends TestCase
     public static function provideMalformedHlcs(): iterable
     {
         yield 'chaîne vide' => [''];
-        yield 'horodatage trop court' => ['173456789012-0000-'.self::DEVICE_ID];
-        yield 'compteur trop court' => ['1734567890123-000-'.self::DEVICE_ID];
-        yield 'appareil en minuscules' => ['1734567890123-0000-'.\strtolower(self::DEVICE_ID)];
+        yield 'horodatage trop court' => [\sprintf('173456789012-0000-%s', self::DEVICE_ID)];
+        yield 'compteur trop court' => [\sprintf('1734567890123-000-%s', self::DEVICE_ID)];
+        yield 'appareil en minuscules' => [\sprintf('1734567890123-0000-%s', \strtolower(self::DEVICE_ID))];
         yield 'appareil qui n’est pas un ULID' => ['1734567890123-0000-appareil'];
         yield 'appareil commençant au-delà de 7' => ['1734567890123-0000-81JFZ8Q3V2N6R4T7W9X0Y1Z2A3'];
-        yield 'séparateur différent' => ['1734567890123_0000_'.self::DEVICE_ID];
-        yield 'saut de ligne final' => ['1734567890123-0000-'.self::DEVICE_ID."\n"];
+        yield 'séparateur différent' => [\sprintf('1734567890123_0000_%s', self::DEVICE_ID)];
+        yield 'saut de ligne final' => [\sprintf("1734567890123-0000-%s\n", self::DEVICE_ID)];
     }
 
     #[DataProvider('provideOutOfFormatValues')]
@@ -115,6 +115,6 @@ class HlcTest extends TestCase
     {
         $hlc = new Hlc(milliseconds: 5, counter: 3, deviceId: self::DEVICE_ID);
 
-        self::assertTrue($hlc->equals(Hlc::fromString('0000000000005-0003-'.self::DEVICE_ID)));
+        self::assertTrue($hlc->equals(Hlc::fromString(\sprintf('0000000000005-0003-%s', self::DEVICE_ID))));
     }
 }
