@@ -1,3 +1,5 @@
+import 'package:gollist/domain/sync/exception/invalid_hlc_exception.dart';
+
 /// Horodatage hybride d’une modification (HLC), au format du protocole :
 /// `horodatage-compteur-appareil`, par exemple
 /// `1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3`.
@@ -6,34 +8,28 @@
 /// est donc l’ordre chronologique, et deux appareils ne produisent jamais le
 /// même HLC.
 class Hlc implements Comparable<Hlc> {
+  /// Lève [InvalidHlcException] pour une valeur hors format.
   Hlc({
     required this.milliseconds,
     required this.counter,
     required this.deviceId,
   }) {
     if (milliseconds < 0 || milliseconds > maxMilliseconds) {
-      throw ArgumentError.value(
-        milliseconds,
-        'milliseconds',
-        'doit tenir sur 13 chiffres',
-      );
+      throw InvalidHlcException.forMilliseconds(milliseconds);
     }
     if (counter < 0 || counter > maxCounter) {
-      throw ArgumentError.value(
-        counter,
-        'counter',
-        'doit tenir sur 4 chiffres',
-      );
+      throw InvalidHlcException.forCounter(counter);
     }
     if (!_deviceIdPattern.hasMatch(deviceId)) {
-      throw ArgumentError.value(deviceId, 'deviceId', 'doit être un ULID');
+      throw InvalidHlcException.forDeviceId(deviceId);
     }
   }
 
+  /// Lève [InvalidHlcException] pour une chaîne mal formée.
   factory Hlc.fromString(String formattedHlc) {
     final RegExpMatch? match = _formatPattern.firstMatch(formattedHlc);
     if (match == null) {
-      throw FormatException('HLC invalide', formattedHlc);
+      throw InvalidHlcException.forFormattedHlc(formattedHlc);
     }
 
     // Si l’expression correspond, ses trois groupes sont forcément remplis.
