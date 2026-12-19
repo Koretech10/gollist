@@ -16,10 +16,16 @@ hooks: ## Active le hook pre-commit du dépôt (.githooks/)
 
 # Format de tous les fichiers du dépôt (.editorconfig), vérifié dans un
 # conteneur jetable. Exclusions : .editorconfig-checker.json.
+#
+# L’outil passe par Git pour écarter les fichiers ignorés (build/,
+# .dart_tool/…). Dans un worktree, le dossier .git du dépôt est ailleurs :
+# il est monté aussi, au même chemin, sans quoi l’outil analyserait tout.
 EDITORCONFIG_CHECKER = mstruebing/editorconfig-checker:4.1.0
+GIT_COMMON_DIR = $(shell git rev-parse --path-format=absolute --git-common-dir)
 
 editorconfig-check: ## Vérifie le format de tous les fichiers (.editorconfig)
-	@docker run --rm --user "$$(id -u):$$(id -g)" --volume "$$(pwd):/check:ro" --workdir /check \
+	@docker run --rm --user "$$(id -u):$$(id -g)" --volume "$$(pwd):/check:ro" \
+		--volume "$(GIT_COMMON_DIR):$(GIT_COMMON_DIR):ro" --workdir /check \
 		$(EDITORCONFIG_CHECKER) editorconfig-checker -config .editorconfig-checker.json
 
 # Les fichiers d’exploitation sont dans ops/ : la surcharge de développement
