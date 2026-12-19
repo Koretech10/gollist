@@ -39,6 +39,7 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ├── .editorconfig                # formatage des fichiers (voir docs/normes/commun.md §1.5)
 ├── .editorconfig-checker.json   # fichiers exclus de `make editorconfig-check`
 ├── .githooks/                   # vérifications avant commit (pre-commit) et avant push (pre-push), voir §3
+├── .claude/skills/              # skills de Claude Code propres au dépôt (`check-docs-consistency`, `regroup-commits`, voir §4)
 ├── scripts/
 │   └── doctor.sh                # diagnostic du poste de développement (`make doctor`)
 ├── ops/                         # exploitation : tout ce qui construit ou fait tourner les conteneurs
@@ -117,6 +118,7 @@ Le code est généré à 99 % par l’IA et relu par un humain : chaque commit d
 - Toute modification de l’interprétation des lignes ou de la fusion d’articles arrive **avec les cas de test qui la couvrent**, dans le même commit. Un commit qui fait baisser la couverture de la grammaire ou de la normalisation est refusé.
 - Toute modification d’un comportement visible par l’utilisateur **met à jour l’aide intégrée** (`client/assets/help/`) dans le même commit. Cette règle s’applique à partir du lot 8 du plan, qui crée l’aide ; avant, l’aide n’existe pas et n’est pas mise à jour.
 - Le dernier commit d’une PR passe sa ligne du plan (`docs/plan-de-developpement.md`) à `✅ Faite` dans la colonne Avancement, et met à jour la description de la PR dans le plan si elle a changé en cours de route.
+- Une PR qui modifie une règle, une norme ou l’organisation du dépôt vérifie, avant le push, que la documentation reste cohérente, avec le skill `check-docs-consistency` (`.claude/skills/check-docs-consistency/SKILL.md`).
 - Une correction de bug commence par le cas de test qui le reproduit.
 
 ### 4.2 Messages de commit
@@ -163,11 +165,7 @@ Refs: F08
 - Aucun commit direct sur la branche principale `main` : une branche par fonction ou correction, relue par un humain.
 - Le travail d’une PR commence **toujours** par la création de sa propre branche, partie de `main` à jour, avant le premier commit. Elle est nommée `<type>/<description-courte>` en kebab-case, avec les types du §4.2 (`docs/licence-readme`, `feat/sync-hlc`). Une branche ne sert qu’à une seule PR : on ne poursuit jamais une nouvelle PR sur la branche d’une précédente.
 - Avant de créer cette branche, nettoyer le dépôt local : `git fetch --prune github`, mise à jour de `main` en avance rapide, puis suppression des branches locales dont la PR est fusionnée sur GitHub (`gh pr list --state merged`). La fusion se juge par l’état de la PR, pas par `git branch --merged`, qui ignore les PR fusionnées par *rebase* ou *squash*. Une branche n’est supprimée que si son dernier commit est celui de la PR fusionnée ; sinon, elle contient du travail non publié : la signaler, sans la supprimer. Les branches distantes sont supprimées par GitHub à la fusion de leur PR (réglage « Automatically delete head branches ») ; `--prune` en retire ensuite la trace locale. La branche de sauvegarde d’un regroupement (voir ci-dessous) est supprimée au même moment, une fois sa PR fusionnée.
-- **Regroupement avant le premier push** : avant de demander l’accord pour pousser une branche, relire ses commits non poussés. S’ils contiennent des allers-retours (un commit qui en défait ou en corrige un autre de la même branche, un fichier déplacé deux fois, une règle réécrite), proposer un regroupement : la liste des commits cibles, chacun avec son message et les commits qu’il reprend, dans un ordre où chacun fonctionne seul (règles générales avant le code qui les applique). Le regroupement n’est appliqué qu’après l’accord de l’utilisateur :
-  - créer d’abord une branche de sauvegarde, `backup/<nom-de-la-branche>`, sur l’état actuel ;
-  - reconstruire les commits à partir de `main`, sans `rebase -i` ;
-  - vérifier que l’état final est identique à la sauvegarde (`git diff` vide), et que chaque commit reconstruit passe les vérifications et fonctionne seul ;
-  - ne jamais regrouper un commit déjà poussé (voir plus bas).
+- **Regroupement avant le premier push** : avant de demander l’accord pour pousser une branche, relire ses commits non poussés. S’ils contiennent des allers-retours (un commit qui en défait ou en corrige un autre de la même branche, un fichier déplacé deux fois, une règle réécrite), proposer un regroupement, puis ne l’appliquer qu’après l’accord de l’utilisateur, avec le skill `regroup-commits` (`.claude/skills/regroup-commits/SKILL.md`). Un commit déjà poussé n’est jamais regroupé.
 - **Jamais de `git push` automatique** : avant chaque push, demander explicitement l’accord de l’utilisateur, en nommant la branche et le dépôt distant, et attendre sa réponse. Un accord vaut pour un seul push ; un accord donné pour commiter, ou une demande de PR, n’autorise pas un push.
 - Ne jamais réécrire un historique déjà poussé.
 - Ne jamais contourner les hooks pre-commit et pre-push (`--no-verify`).
