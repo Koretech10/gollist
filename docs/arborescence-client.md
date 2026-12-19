@@ -17,7 +17,7 @@ client/
 │   ├── main.dart             # point d’entrée                      ≈ public/index.php
 │   ├── gollist_app.dart      # racine de l’application             ≈ Kernel.php
 │   ├── database/             # base locale drift et son provider Riverpod
-│   ├── domain/               # métier, par domaine (aujourd’hui core/) ≈ src/Domain/
+│   ├── domain/               # métier, par domaine (aujourd’hui core/ et sync/) ≈ src/Domain/
 │   └── ui/                   # écrans et widgets, par domaine      ≈ contrôleurs et templates Twig
 │
 ├── test/                     # tests, en miroir de lib/            ≈ tests/
@@ -122,7 +122,7 @@ Tout peut être supprimé sans risque : la commande suivante le recrée. Les paq
 
 ## Organisation à venir de `lib/`
 
-`domain/` ne contient encore que du Dart pur : `core/util/` (horloge, générateur d’ULID). Les prochains lots y ajoutent les commandes, les handlers, les exceptions et les autres règles pures de chaque domaine, puis, comme le décrit `docs/normes/client.md` §3 :
+`domain/` ne contient encore que du Dart pur : `core/util/` (horloge, générateur d’ULID) et `sync/value_object/` (horodatage hybride `Hlc`). Les prochains lots y ajoutent les commandes, les handlers, les exceptions et les autres règles pures de chaque domaine, puis, comme le décrit `docs/normes/client.md` §3 :
 
 | Dossier | Contenu | Équivalent serveur |
 |---|---|---|
