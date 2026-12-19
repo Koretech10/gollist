@@ -14,6 +14,8 @@ set -u
 
 readonly INSTALLATION_GUIDE='docs/installation-poste-dev.md'
 readonly COMPOSE_MINIMUM_VERSION='2.24'
+# La version minimale de Flutter est celle qu'exige le client.
+readonly CLIENT_PUBSPEC="$(dirname "${BASH_SOURCE[0]}")/../client/pubspec.yaml"
 
 missing_required_count=0
 missing_optional_count=0
@@ -275,11 +277,18 @@ check_flutter() {
     flutter_version="$(printf '%s' "$flutter_version_json" | sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p')"
     flutter_channel="$(printf '%s' "$flutter_version_json" | sed -n 's/.*"channel": *"\([^"]*\)".*/\1/p')"
 
-    if [ "$flutter_channel" = 'stable' ]; then
-        report_ok 'Flutter' "version $flutter_version, canal stable"
-    else
+    # Contrainte « flutter: ">=x.y.z" » de client/pubspec.yaml.
+    local flutter_minimum_version
+    flutter_minimum_version="$(sed -n 's/^ *flutter: *">=\([0-9.]*\)".*/\1/p' "$CLIENT_PUBSPEC" 2>/dev/null)"
+
+    if [ "$flutter_channel" != 'stable' ]; then
         report_missing required 'Flutter' "canal « ${flutter_channel:-inconnu} », il faut le canal stable" '5' \
             'flutter channel stable' "$flutter_documentation_url"
+    elif [ -n "$flutter_minimum_version" ] && ! version_is_at_least "$flutter_version" "$flutter_minimum_version"; then
+        report_missing required 'Flutter' "version $flutter_version, il faut $flutter_minimum_version ou plus" '5' \
+            'flutter upgrade' "$flutter_documentation_url"
+    else
+        report_ok 'Flutter' "version $flutter_version, canal stable"
     fi
 }
 

@@ -45,6 +45,7 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 │   ├── compose.override.yaml    # surcharge de développement (ajoutée par le Makefile)
 │   └── php/                     # image FrankenPHP : Dockerfile, Caddyfile, configuration PHP, point d’entrée
 ├── docs/
+│   ├── arborescence-client.md
 │   ├── cahier-des-charges.md
 │   ├── installation-poste-dev.md
 │   └── plan-de-developpement.md
@@ -53,7 +54,9 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 │   ├── tests/                   # PHPUnit, en miroir de src/ (voir §9.4)
 │   ├── .env                     # toutes les variables, avec leurs valeurs par défaut (commité)
 │   └── .env.local               # valeurs de l’instance : l’unique fichier à remplir (ignoré par Git)
-├── client/                      # Flutter, Android + PWA (voir §8)
+├── client/                      # Flutter, Android + PWA (voir §8 et docs/arborescence-client.md)
+│   ├── lib/                     # code de l’application (voir §8.3)
+│   ├── test/                    # tests, en miroir de lib/ (voir §9.2)
 │   └── assets/help/             # aide intégrée, en Markdown, en français
 └── shared/
     └── sync-scenarios/          # cas JSON exécutés par les tests PHP ET Dart (voir §9.3)
@@ -80,6 +83,8 @@ Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dan
 | `make hooks` | Active le hook pre-commit du dépôt (`git config core.hooksPath .githooks`). À lancer une fois après le clonage. |
 | `make server-check` | Vérifie le serveur, dans un conteneur jetable : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max), tests (PHPUnit, sur la base de test créée au besoin). Lancé par le hook quand un commit touche `server/`. |
 | `make server-fix` | Corrige le style du serveur (PHP-CS-Fixer). |
+| `make client-check` | Vérifie le client, avec le Flutter du poste : format (`dart format`), analyse statique (`flutter analyze --fatal-infos`), tests (`flutter test`). Lancé par le hook quand un commit touche `client/`. |
+| `make client-fix` | Corrige le format du client (`dart format`). |
 
 ---
 
@@ -163,7 +168,7 @@ Refs: F08
 | Élément | Langue |
 |---|---|
 | Code : classes, méthodes, variables, fichiers, schéma de base, routes d’API | anglais |
-| Commentaires, messages de commit, descriptions de migration, messages d’exception | français |
+| Commentaires, messages de commit, descriptions de migration et de test, messages d’exception | français |
 | Textes affichés (interface, aide, notifications), routes visibles dans la barre d’adresse de la PWA | français |
 
 L’interface est en français uniquement : pas de fichiers de traduction, libellés en dur.
@@ -445,10 +450,12 @@ Application du §5.8 au Dart :
 
 ### 8.3 Organisation de `lib/`
 
-Même découpage que le serveur (§7.2), quand il a un sens côté client :
+Même découpage que le serveur (§7.2), quand il a un sens côté client. `docs/arborescence-client.md` présente le reste de `client/` et ses équivalents Symfony :
 
 ```
 lib/
+├── main.dart                 # point d’entrée : lance GollistApp
+├── gollist_app.dart          # racine de l’application : thèmes, écran d’accueil
 ├── domain/
 │   ├── sync/                 # opérations, HLC, file d’opérations, rattrapage, réconciliation
 │   │   ├── entity/           # tables drift (équivalent des entités Doctrine)
@@ -466,7 +473,7 @@ lib/
 ├── repository/<domaine>/     # requêtes drift (équivalent des repositories Doctrine)
 ├── database/                 # base drift : déclaration, migrations du schéma local
 ├── api/                      # transport : client HTTP, abonnement Mercure
-└── ui/<domaine>/             # écrans et widgets (rôle des contrôleurs) ; plus help/ et onboarding/
+└── ui/<domaine>/             # écrans et widgets (rôle des contrôleurs) ; plus core/ (thème, écrans transversaux), help/ et onboarding/
 ```
 
 - Pas de bus côté client : l’écran appelle directement le handler injecté, qui expose une seule méthode `call()`.
@@ -520,7 +527,7 @@ lib/
 - On teste ce qui est **critique** : moteur de synchronisation, résolution des conflits, grammaire, normalisation, fusion, annulation, migrations du schéma local. Pas la mutabilité des entités ni les accesseurs.
 - Aucun test ne dépend de l’heure réelle, du hasard ou du réseau : horloge, générateur d’ULID et transport sont injectés.
 - Les scénarios hors ligne sont simulés (plusieurs appareils factices, transport factice, ordre d’arrivée contrôlé), sans `sleep`.
-- Noms de test en anglais, décrivant le comportement attendu.
+- Un test décrit le comportement attendu. Son nom de méthode est du code, donc en anglais (`testRejectsAnOperationOnADeletedItem`). Sa description, quand le langage en permet une, est un commentaire, donc en français : chaîne de `test()` et de `group()` en Dart, clé d’un jeu de données `#[DataProvider]` en PHP.
 
 ### 9.2 Côté Dart
 

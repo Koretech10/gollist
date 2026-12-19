@@ -10,3 +10,8 @@
 /var/
 /vendor/
 ###< symfony/framework-bundle ###
+
+###> IDE ###
+# Projet PhpStorm ouvert sur server/ (voir docs/installation-poste-dev.md).
+/.idea/
+###< IDE ###

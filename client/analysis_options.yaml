@@ -1,0 +1,14 @@
+# Analyse statique du client (CLAUDE.md §8.1) : lints Flutter et mode
+# strict du langage. « flutter analyze --fatal-infos » ne tolère aucun
+# avertissement ni aucune information.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  exclude:
+    - build/**
+    - android/**
+    - web/**
