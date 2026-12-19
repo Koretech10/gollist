@@ -83,7 +83,7 @@ Objectif : le **jalon prototype** du cahier des charges. Une liste, l’éditeur
 
 | PR | Avancement | Contenu | Comment tester |
 |---|---|---|---|
-| 3.1 | À faire | Tables drift `ShoppingList`, `Category`, `Item` (colonnes `Hlc` par champ) et file d’opérations ; migration testée. | Tests de schéma et de migration. |
+| 3.1 | À faire | Tables drift `ShoppingList`, `Category`, `Item` (colonnes `Hlc` par champ) et file d’opérations ; migration testée. Choix entre les classes « manager » de drift et le query builder pour les repositories : pour les managers, retirer `generate_manager: false` de `client/build.yaml` (ajouté en 0.6 tant que la base n’avait aucune table). | Tests de schéma et de migration. |
 | 3.2 | À faire | Service d’écriture locale (état + opération dans la même transaction) ; commandes et handlers créer, modifier le libellé, cocher, supprimer un article. | Tests avec une base drift en mémoire : une écriture interrompue ne laisse ni état sans opération, ni l’inverse. |
 | 3.3 | À faire | Écran de connexion (adresse de l’instance, identifiant, mot de passe), stockage sécurisé du jeton, session conservée. En build de debug, l’application fait confiance à l’autorité de certification locale de Caddy, pour joindre l’instance de dev en HTTPS. | Connexion à l’instance locale depuis un émulateur (`10.0.2.2`) et depuis un téléphone USB (`adb reverse tcp:443 tcp:443`) ; redémarrage de l’application sans reconnexion. |
 | 3.4 | À faire | Envoi de la file : au retour du réseau, à l’ouverture de l’application, avec reprise après coupure. Transport injecté. | Tests avec un transport factice : 1 000 opérations en attente envoyées sans perte ni doublon. |

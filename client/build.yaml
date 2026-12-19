@@ -1,0 +1,19 @@
+# Réglages de build_runner, qui lance les générateurs de code des
+# dépendances (make client-gen). Seul drift en utilise aujourd'hui : tout
+# autre générateur demande validation (docs/normes/client.md §2).
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Bases dont drift_dev conserve le schéma de chaque version, pour
+          # générer les tests de migration.
+          databases:
+            gollist_database: lib/database/gollist_database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/database/
+          # Pas de classes « manager » : tant que la base n'a aucune table,
+          # celle que drift génère déclare un champ jamais lu, que
+          # « flutter analyze » refuse. Le choix entre les managers et le
+          # query builder se fera avec les premières tables (lot 3 du plan).
+          generate_manager: false

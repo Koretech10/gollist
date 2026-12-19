@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor hooks up down server-check server-fix client-check client-fix
+.PHONY: help doctor hooks up down server-check server-fix client-check client-fix client-gen
 
 help: ## Liste les commandes disponibles
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -58,3 +58,11 @@ client-check: ## Vérifie le client : format, analyse statique, tests
 
 client-fix: ## Corrige le format du client (dart format)
 	@cd client && dart format .
+
+# Code drift (*.g.dart), puis schéma de chaque version de la base locale
+# (drift_schemas/) et outils des tests de migration (test/database/).
+# drift_dev refuse un schéma modifié sans nouvelle schemaVersion.
+client-gen: ## Génère le code drift et les schémas de la base locale
+	@cd client && dart run build_runner build \
+		&& dart run drift_dev make-migrations \
+		&& dart run drift_dev schema generate drift_schemas/gollist_database/ test/database/gollist_database/generated/
