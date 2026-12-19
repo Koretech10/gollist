@@ -344,6 +344,58 @@ Une `sealed class` déclare une famille fermée de sous-classes : un `switch` su
 | `abstract class Foo` | `abstract class Foo` |
 | `sealed class Foo` | *(pas d’équivalent)* : famille fermée, que `switch` vérifie de façon exhaustive |
 
+## Égalité entre objets
+
+Par défaut, `==` compare l’**identité** des objets : il n’est vrai que pour le même objet en mémoire, comme `===` en PHP. En Dart, `a == b` est un appel de méthode (`a.==(b)`) : une classe peut le redéfinir pour comparer ses objets par leur **valeur**. Elle redéfinit alors aussi `hashCode`.
+
+```dart
+// Dart
+class Foo {
+  Foo({required this.bar});
+
+  final int bar;
+
+  @override
+  bool operator ==(Object other) {
+    return other is Foo && other.bar == bar; // is ≈ instanceof
+  }
+
+  @override
+  int get hashCode => bar.hashCode;
+}
+
+Foo(bar: 1) == Foo(bar: 1); // true grâce à la redéfinition, false sans elle
+```
+
+```php
+// PHP
+class Foo
+{
+    public function __construct(public readonly int $bar) {}
+
+    // == ne se redéfinit pas en PHP : une méthode explicite le remplace.
+    public function equals(mixed $other): bool
+    {
+        return $other instanceof Foo && $other->bar === $this->bar;
+    }
+}
+
+new Foo(1) == new Foo(1);         // true : == compare les propriétés
+new Foo(1) === new Foo(1);        // false : === compare l’identité
+(new Foo(1))->equals(new Foo(1)); // true
+```
+
+Deux objets égaux selon `==` doivent avoir le même `hashCode`, sinon un `Set` ou une `Map` les range à deux endroits différents. On calcule donc les deux sur les mêmes propriétés. PHP n’a pas d’équivalent : ses tableaux associatifs n’acceptent pas d’objets comme clés.
+
+| Dart | PHP |
+|---|---|
+| `==` par défaut (identité) | `===` |
+| `==` redéfini (valeur) | `==` sur des objets, ou une méthode `equals()` |
+| `bool operator ==(Object other)` | *(pas d’équivalent : `==` ne se redéfinit pas)* |
+| `other is Foo` | `$other instanceof Foo` |
+| `int get hashCode` | *(pas d’équivalent)* |
+| `identical(a, b)` (identité, même si `==` est redéfini) | `$a === $b` |
+
 ## Variables locales
 
 ```dart
