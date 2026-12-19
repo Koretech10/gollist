@@ -59,6 +59,8 @@ En dehors du domaine :
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
 | `src/Console/Command/<Domaine>/` | Commandes console |
 
+Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interface pour ses repositories : les tests PHP utilisent la base de test plutôt que des implémentations factices, et les services purs du moteur de synchronisation ne lisent pas la base.
+
 ## 3. Nommage
 
 | Élément | Convention | Exemple |
