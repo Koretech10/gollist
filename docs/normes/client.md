@@ -75,7 +75,7 @@ lib/
 
 ## 4. Nommage
 
-- Fichiers en `snake_case.dart`, une classe publique principale par fichier, nommée comme le fichier.
+- Fichiers en `snake_case.dart`. Comme en PHP, un fichier = une classe (ou une enum), nommée comme le fichier : aucune classe secondaire, même privée (`_Foo`), y compris dans les tests. Un fichier de test ne contient que `main()` et ses fonctions.
 - Types en `PascalCase`, membres, constantes et valeurs d’enum en `lowerCamelCase` (convention Dart, pas de `UPPER_SNAKE_CASE`).
 - Les valeurs envoyées au serveur sont déclarées explicitement (`commun.md` §2) : ne jamais sérialiser avec `.name` ou `runtimeType`.
 - Enums toujours à valeur scalaire (`String`, `int`, `double` ou `bool`), comme les enums *backed* du serveur (`server.md` §5) : chaque cas porte sa valeur dans un champ `final <Type> value`. Une valeur `String` s’écrit en `lower_snake_case`, sauf quand elle fait partie du protocole (`commun.md` §2) : elle reprend alors exactement la valeur du protocole. Une enum qui existe aussi côté serveur a le même type et les mêmes valeurs des deux côtés : `String` ou `int`, puisque PHP n’accepte que ces deux types. Une valeur relue (protocole, base locale) se convertit par une méthode statique `fromValue()`, équivalent de `from()` en PHP, écrite quand elle sert.
@@ -127,4 +127,4 @@ lib/
 - Les tests qui jouent les scénarios partagés (`commun.md` §3.2) font exception au miroir : ils vivent dans `test/shared/scenario/<domaine>/`, en miroir de `shared/scenarios/<domaine>/`, comme `tests/Shared/Scenario/` côté serveur (`server.md` §13).
 - Les utilitaires de test (implémentations factices, comme une horloge fixe ou un générateur aléatoire scripté) vivent dans `test/helpers/`, hors du miroir, et ne contiennent que leurs propres tests. Ils s’y rangent comme dans le domaine : un objet-valeur va dans `test/helpers/value_object/`. Un utilitaire dont une erreur fausserait d’autres tests, comme la lecture des scénarios partagés, a son test à côté de lui (`json_scenario_test.dart` à côté de `json_scenario.dart`). Hors de `lib/`, ils ne sont pas dans le paquet : les tests les importent par un chemin relatif, seule exception au §1.
 - Grammaire et normalisation des désignations : **100 % des branches**. Chaque unité, conversion, format de saisie et cas laissé inchangé a son propre cas ; les exemples du cahier des charges sont tous des cas de test.
-- Cas tabulaires (liste d’entrées et de résultats attendus) plutôt que des tests copiés-collés.
+- Cas tabulaires (liste d’entrées et de résultats attendus) plutôt que des tests copiés-collés. La classe qui décrit un cas est un objet-valeur de test, dans son propre fichier de `test/helpers/value_object/` (`hlc_pair_case.dart`), §4.
