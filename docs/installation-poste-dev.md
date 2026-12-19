@@ -502,7 +502,7 @@ En développement, Caddy sert `https://localhost` avec un certificat qu’il ém
 
 `make down` arrête les conteneurs ; les données de la base sont conservées. `make help` liste les autres commandes.
 
-Enfin, activez le hook du dépôt, qui vérifie chaque commit avant de l’enregistrer :
+Enfin, activez les hooks du dépôt : le premier vérifie le format et l’analyse statique de chaque commit avant de l’enregistrer, le second joue tous les tests avant chaque push :
 
 ```bash
 make hooks
