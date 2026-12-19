@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gollist/domain/sync/exception/hlc_overflow_exception.dart';
 import 'package:gollist/domain/sync/factory/hlc_factory.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 
@@ -94,6 +95,18 @@ void main() {
       expect(hlc.counter, 0);
       expect(hlc.compareTo(lastHlc), greaterThan(0));
     });
+
+    test('refuse un HLC au-delà de la dernière milliseconde', () {
+      expect(
+        () => hlcFactory.next(
+          lastHlc: localHlc(
+            milliseconds: Hlc.maxMilliseconds,
+            counter: Hlc.maxCounter,
+          ),
+        ),
+        throwsA(isA<HlcOverflowException>()),
+      );
+    });
   });
 
   group('receive', () {
@@ -156,6 +169,31 @@ void main() {
       );
 
       expect(lastHlc.toString(), '$startMilliseconds-0004-$localDeviceId');
+    });
+
+    test('atteint le dernier HLC représentable', () {
+      final Hlc lastHlc = hlcFactory.receive(
+        lastHlc: null,
+        remoteHlc: remoteHlc(
+          milliseconds: Hlc.maxMilliseconds,
+          counter: Hlc.maxCounter - 1,
+        ),
+      );
+
+      expect(lastHlc.toString(), '9999999999999-9999-$localDeviceId');
+    });
+
+    test('refuse un HLC distant égal au dernier HLC représentable', () {
+      expect(
+        () => hlcFactory.receive(
+          lastHlc: null,
+          remoteHlc: remoteHlc(
+            milliseconds: Hlc.maxMilliseconds,
+            counter: Hlc.maxCounter,
+          ),
+        ),
+        throwsA(isA<HlcOverflowException>()),
+      );
     });
   });
 }

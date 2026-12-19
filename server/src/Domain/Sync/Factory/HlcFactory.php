@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Sync\Factory;
 
+use App\Domain\Sync\Exception\HlcOverflowException;
 use App\Domain\Sync\Exception\InvalidHlcException;
 use App\Domain\Sync\ValueObject\Hlc;
 use Symfony\Component\Clock\ClockInterface;
@@ -32,6 +33,7 @@ readonly class HlcFactory
     /**
      * HLC d’une modification faite sur cet appareil.
      *
+     * @throws HlcOverflowException
      * @throws InvalidHlcException
      */
     public function next(?Hlc $lastHlc): Hlc
@@ -54,6 +56,7 @@ readonly class HlcFactory
      * modification faite sur un autre appareil, pour que les prochaines
      * modifications locales soient plus récentes.
      *
+     * @throws HlcOverflowException
      * @throws InvalidHlcException
      */
     public function receive(?Hlc $lastHlc, Hlc $remoteHlc): Hlc
@@ -94,14 +97,20 @@ readonly class HlcFactory
 
     /**
      * CLAUDE.md §7 : un compteur saturé fait avancer l’horodatage d’une
-     * milliseconde, plutôt que de lever une erreur.
+     * milliseconde, plutôt que de lever une erreur, sauf au-delà de la
+     * dernière milliseconde représentable.
      *
+     * @throws HlcOverflowException
      * @throws InvalidHlcException
      */
     private function createHlc(int $milliseconds, int $counter): Hlc
     {
         if ($counter > Hlc::MAX_COUNTER) {
-            return new Hlc(milliseconds: $milliseconds + 1, counter: 0, deviceId: $this->deviceId);
+            ++$milliseconds;
+            $counter = 0;
+        }
+        if ($milliseconds > Hlc::MAX_MILLISECONDS) {
+            throw HlcOverflowException::forMilliseconds($milliseconds);
         }
 
         return new Hlc(milliseconds: $milliseconds, counter: $counter, deviceId: $this->deviceId);

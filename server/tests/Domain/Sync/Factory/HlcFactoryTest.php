@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Domain\Sync\Factory;
 
+use App\Domain\Sync\Exception\HlcOverflowException;
 use App\Domain\Sync\Factory\HlcFactory;
 use App\Domain\Sync\ValueObject\Hlc;
 use PHPUnit\Framework\TestCase;
@@ -76,6 +77,13 @@ class HlcFactoryTest extends TestCase
         self::assertGreaterThan(0, $hlc->compareTo($lastHlc));
     }
 
+    public function testNextRejectsAnHlcBeyondTheLastMillisecond(): void
+    {
+        $this->expectException(HlcOverflowException::class);
+
+        $this->hlcFactory->next(lastHlc: self::localHlc(Hlc::MAX_MILLISECONDS, Hlc::MAX_COUNTER));
+    }
+
     public function testReceiveCatchesUpWithADeviceWhoseClockIsAhead(): void
     {
         $aheadHlc = self::remoteHlc(self::START_MILLISECONDS + 3600000, 5);
@@ -125,6 +133,20 @@ class HlcFactoryTest extends TestCase
         $lastHlc = $this->hlcFactory->receive(lastHlc: null, remoteHlc: self::remoteHlc(self::START_MILLISECONDS, 3));
 
         self::assertSame(self::START_MILLISECONDS.'-0004-'.self::LOCAL_DEVICE_ID, (string) $lastHlc);
+    }
+
+    public function testReceiveReachesTheLastRepresentableHlc(): void
+    {
+        $lastHlc = $this->hlcFactory->receive(lastHlc: null, remoteHlc: self::remoteHlc(Hlc::MAX_MILLISECONDS, Hlc::MAX_COUNTER - 1));
+
+        self::assertSame('9999999999999-9999-'.self::LOCAL_DEVICE_ID, (string) $lastHlc);
+    }
+
+    public function testReceiveRejectsARemoteHlcAtTheLastRepresentableHlc(): void
+    {
+        $this->expectException(HlcOverflowException::class);
+
+        $this->hlcFactory->receive(lastHlc: null, remoteHlc: self::remoteHlc(Hlc::MAX_MILLISECONDS, Hlc::MAX_COUNTER));
     }
 
     private static function localHlc(int $milliseconds, int $counter): Hlc
