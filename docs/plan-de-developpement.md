@@ -6,7 +6,7 @@ Règles de découpage :
 
 - Une PR = un objectif vérifiable, relisible en une séance (de l’ordre de 300 lignes hors fichiers générés). Elle peut contenir plusieurs commits, chacun conforme à CLAUDE.md.
 - Chaque PR indique **comment la tester** : commande, test automatisé ou manipulation dans l’application.
-- Rien d’anticipé : une PR n’ajoute que ce qui fonctionne à son issue. Chaque cible du `Makefile` et chaque vérification du hook pre-commit arrive dans la PR qui la rend utilisable, avec sa ligne dans CLAUDE.md §3.
+- Rien d’anticipé : une PR n’ajoute que ce qui fonctionne à son issue. Chaque cible du `Makefile` et chaque vérification des hooks (pre-commit, pre-push) arrive dans la PR qui la rend utilisable, avec sa ligne dans CLAUDE.md §3.
 - Une dépendance est validée dans la PR qui l’introduit (CLAUDE.md §4.3) : la PR la justifie, et la relecture vaut validation. Les dépendances indiquées par lot sont des prévisions.
 - L’aide intégrée est rédigée au lot 8, pour tout ce qui existe alors. Avant le lot 8, les PR ne la mettent pas à jour ; ensuite, toute PR qui change un comportement visible la met à jour (CLAUDE.md §4.1).
 - Les manipulations « sur deux appareils » se font sur des émulateurs, des téléphones en débogage USB, ou un de chaque.
