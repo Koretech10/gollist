@@ -12,6 +12,12 @@ set -e
 # chemin, pour qu'un déplacement hors de server/ ou de client/ soit vérifié.
 staged_files="$(git diff --cached --name-only --no-renames)"
 
+# Dans un worktree, Git transmet au hook GIT_DIR (et GIT_INDEX_FILE pour un
+# commit), qui désignent le dépôt de Gollist. Flutter lit sa propre version
+# avec Git dans son SDK : avec ces variables, il interrogerait Gollist,
+# se croirait en version 0.0.0-unknown et refuserait le pubspec.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+
 echo 'Format des fichiers : make editorconfig-check'
 make --no-print-directory editorconfig-check
 
