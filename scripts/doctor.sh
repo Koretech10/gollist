@@ -324,7 +324,7 @@ check_chrome() {
     if [ -n "$chromium_path" ]; then
         report_missing required 'Chrome ou Chromium' \
             "Chromium est installé ($chromium_path), mais Flutter ne le trouve pas sans CHROME_EXECUTABLE" '6' \
-            $'echo \'export CHROME_EXECUTABLE='"$chromium_path"$'\' >> ~/.bashrc\nsource ~/.bashrc' \
+            $'echo \'export CHROME_EXECUTABLE='"$chromium_path"$'\' >> ~/.profile\nsource ~/.profile' \
             "$web_documentation_url"
     else
         report_missing required 'Chrome ou Chromium' 'absent' '6' '' "$web_documentation_url"

@@ -205,17 +205,21 @@ Dans Android Studio : écran d’accueil, **More Actions > SDK Manager** (ou, de
 
 ### 4.2 Variables d’environnement
 
-Ajoutez à la fin de `~/.bashrc` l’emplacement du SDK et ses outils (`adb`, `sdkmanager`, `emulator`) :
+Ajoutez à la fin de `~/.profile` l’emplacement du SDK et ses outils (`adb`, `sdkmanager`, `emulator`) :
 
 ```bash
-cat >> ~/.bashrc <<'EOF'
+cat >> ~/.profile <<'EOF'
 
 # SDK Android
 export ANDROID_HOME="$HOME/Android/Sdk"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$PATH"
 EOF
-source ~/.bashrc
+source ~/.profile
 ```
+
+Les variables vont dans `~/.profile`, et non dans `~/.bashrc` : `~/.profile` est lu à l’ouverture de la session graphique, donc par toutes les applications, alors que `~/.bashrc` n’est lu que par les terminaux. Avec `~/.bashrc`, un IDE lancé depuis le menu du bureau ne trouverait ni le SDK ni Flutter, et le hook pre-commit échouerait sur un commit fait depuis l’IDE (`dart: not found`).
+
+`source ~/.profile` n’applique les variables qu’au terminal courant. Pour les autres applications, **déconnectez-vous puis reconnectez-vous** une fois, après avoir aussi installé Flutter (section 5).
 
 ### 4.3 Vérification
 
@@ -249,13 +253,15 @@ Documentation officielle : [installer Flutter manuellement](https://docs.flutter
 Ajoutez-le au `PATH` :
 
 ```bash
-cat >> ~/.bashrc <<'EOF'
+cat >> ~/.profile <<'EOF'
 
 # Flutter
 export PATH="$HOME/flutter-sdk/bin:$PATH"
 EOF
-source ~/.bashrc
+source ~/.profile
 ```
+
+Comme pour le SDK Android (section 4.2), déconnectez-vous puis reconnectez-vous pour que les applications du bureau, dont l’IDE, trouvent Flutter.
 
 ### 5.2 Désactiver les statistiques d’utilisation et le bureau Linux
 
@@ -322,16 +328,16 @@ rm google-chrome-stable_current_amd64.deb
 
   ```bash
   sudo snap install chromium
-  echo 'export CHROME_EXECUTABLE=/snap/bin/chromium' >> ~/.bashrc
-  source ~/.bashrc
+  echo 'export CHROME_EXECUTABLE=/snap/bin/chromium' >> ~/.profile
+  source ~/.profile
   ```
 
 - Debian :
 
   ```bash
   sudo apt install chromium
-  echo 'export CHROME_EXECUTABLE=/usr/bin/chromium' >> ~/.bashrc
-  source ~/.bashrc
+  echo 'export CHROME_EXECUTABLE=/usr/bin/chromium' >> ~/.profile
+  source ~/.profile
   ```
 
 Vérification :
