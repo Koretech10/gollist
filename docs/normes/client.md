@@ -31,7 +31,7 @@ Application de `commun.md` §1.8 au Dart :
 - `async` / `await` plutôt que `.then()`. Les `Stream` se limitent aux requêtes observées de drift et à l’abonnement Mercure.
 - Une boucle `for` ou un `if` plutôt qu’une chaîne de plus de deux `map` / `where` / `fold`, ou qu’un ternaire imbriqué. Les `if` et `for` dans les listes de widgets restent permis (usage normal de Flutter).
 - Pas de cascade `..` hors des constructions d’objets simples ; pas de méthode d’extension, de surcharge d’opérateur (sauf `==` et `hashCode`), de mixin (sauf ceux imposés par Flutter) ni de `late` sans nécessité justifiée.
-- Constructeurs nommés pour construire un objet depuis un autre format (`Operation.fromJson()`, `Hlc.fromString()`), comme les constructeurs statiques nommés en PHP. Une classe de `factory/` (§3) est autre chose : un service qui crée des objets-valeurs.
+- Un constructeur nommé est une aide à la création d’un objet, comme un constructeur statique nommé en PHP : depuis un autre format (`Operation.fromJson()`, `Hlc.fromString()`) ou pour un cas précis (`InvalidHlcException.forCounter()`, §3). Une classe de `factory/` (§3) est autre chose : un service qui crée des objets-valeurs.
 - Pas de getter calculé (`int get foo`) : une valeur calculée s’obtient par une méthode (`int getFoo()`). Seuls les getters imposés par le SDK ou une bibliothèque en sont exemptés (`hashCode`, `schemaVersion` de drift), et s’écrivent avec un corps complet `{ return …; }`, pas avec `=>`.
 - Pas de génération de code hors drift sans validation (pas de `freezed`, `json_serializable`…) : `copyWith`, `fromJson` et `toJson` s’écrivent à la main.
 
@@ -69,6 +69,7 @@ lib/
 
 - Pas de bus côté client : l’écran appelle directement le handler injecté, qui expose une seule méthode `call()`.
 - Nommage des commandes, handlers et exceptions identique à `server.md` §3 (`CheckItemCommand`, `CheckItemCommandHandler`, `UnknownSyncFieldException`) ; noms de fichiers en `snake_case`.
+- Exceptions, comme `server.md` §10 : toute erreur métier levée par le domaine est une exception **du domaine**, jamais `FormatException`, `ArgumentError` ou `StateError` génériques. Elle vit dans `domain/<domaine>/exception/`, implémente `Exception` et n’a **que des constructeurs nommés** (`InvalidHlcException.forCounter()`), sans constructeur par défaut : un `throw InvalidHlcException('…')` ne compile pas. Message en français, avec la valeur utile. Une `Error` (`StateError`…) reste réservée à un bug de programmation ou à un cas impossible, qu’on ne rattrape jamais.
 - Les dossiers `util/`, `factory/`, `value_object/`, `resolver/`, `parsing/` et `merge/` n’importent **ni Flutter ni drift** : ils ne manipulent que des valeurs. Le reste de `sync/` ne dépend de drift et du réseau qu’à travers des interfaces, pour être testé avec des implémentations factices.
 - Les services du domaine (utilitaires, fabriques, handlers, résolveurs…) n’ont **pas de mémoire** : ils ne gardent rien d’un appel à l’autre. Un état qui doit durer, comme le dernier HLC de l’appareil, est lu et enregistré en base par un repository, dont le domaine ne connaît que l’interface.
 - Tous les tests se lancent avec `flutter test`, y compris ceux du Dart pur.

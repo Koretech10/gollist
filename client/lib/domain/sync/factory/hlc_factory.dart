@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:gollist/domain/core/util/clock.dart';
+import 'package:gollist/domain/sync/exception/hlc_overflow_exception.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 
 /// Crée les HLC de l’appareil, selon l’algorithme de l’horloge hybride.
@@ -21,6 +22,9 @@ class HlcFactory {
   final String _deviceId;
 
   /// HLC d’une modification faite sur cet appareil.
+  ///
+  /// Lève [HlcOverflowException] au-delà de la dernière milliseconde
+  /// représentable.
   Hlc next({required Hlc? lastHlc}) {
     final Hlc previousHlc = _orInitialHlc(lastHlc);
     final int physicalMilliseconds = _readPhysicalMilliseconds();
@@ -38,6 +42,9 @@ class HlcFactory {
   /// Nouveau dernier HLC de l’appareil après réception du HLC d’une
   /// modification faite sur un autre appareil, pour que les prochaines
   /// modifications locales soient plus récentes.
+  ///
+  /// Lève [HlcOverflowException] au-delà de la dernière milliseconde
+  /// représentable.
   Hlc receive({required Hlc? lastHlc, required Hlc remoteHlc}) {
     final Hlc previousHlc = _orInitialHlc(lastHlc);
     final int physicalMilliseconds = _readPhysicalMilliseconds();
@@ -78,19 +85,22 @@ class HlcFactory {
   }
 
   /// CLAUDE.md §7 : un compteur saturé fait avancer l’horodatage d’une
-  /// milliseconde, plutôt que de lever une erreur.
+  /// milliseconde, plutôt que de lever une erreur, sauf au-delà de la
+  /// dernière milliseconde représentable.
   Hlc _createHlc({required int milliseconds, required int counter}) {
-    if (counter > Hlc.maxCounter) {
-      return Hlc(
-        milliseconds: milliseconds + 1,
-        counter: 0,
-        deviceId: _deviceId,
-      );
+    int finalMilliseconds = milliseconds;
+    int finalCounter = counter;
+    if (finalCounter > Hlc.maxCounter) {
+      finalMilliseconds = finalMilliseconds + 1;
+      finalCounter = 0;
+    }
+    if (finalMilliseconds > Hlc.maxMilliseconds) {
+      throw HlcOverflowException.forMilliseconds(finalMilliseconds);
     }
 
     return Hlc(
-      milliseconds: milliseconds,
-      counter: counter,
+      milliseconds: finalMilliseconds,
+      counter: finalCounter,
       deviceId: _deviceId,
     );
   }
