@@ -10,10 +10,16 @@ class JsonScenario {
 
   /// Lève [FormatException] si le fichier ne contient pas un objet JSON.
   factory JsonScenario.fromFile(File scenarioFile) {
-    return JsonScenario.fromDecodedValue(
-      jsonDecode(scenarioFile.readAsStringSync()),
+    return JsonScenario.fromJson(
+      scenarioFile.readAsStringSync(),
       scenarioFile.path,
     );
+  }
+
+  /// [context] désigne le fichier d’où vient le JSON, pour les messages.
+  /// Lève [FormatException] si le texte n’est pas un objet JSON.
+  factory JsonScenario.fromJson(String scenarioJson, String context) {
+    return JsonScenario.fromDecodedValue(jsonDecode(scenarioJson), context);
   }
 
   /// Lève [FormatException] si la valeur n’est pas un objet JSON.

@@ -27,23 +27,41 @@ readonly class JsonScenario
             throw new \RuntimeException(\sprintf('Scénario illisible : %s.', $scenarioPath));
         }
 
+        return self::fromJson($scenarioContent, $scenarioPath);
+    }
+
+    /**
+     * @param string $context fichier d’où vient le JSON, pour les messages
+     *
+     * @throws \JsonException            si le texte n’est pas du JSON
+     * @throws \UnexpectedValueException si ce n’est pas un objet JSON
+     */
+    public static function fromJson(string $scenarioJson, string $context): self
+    {
+        // Objets décodés en \stdClass, et non en tableaux associatifs : sinon
+        // {} et [] donnent tous deux [], et une liste vide passerait pour un
+        // objet, ce que le lecteur Dart refuse.
         return self::fromDecodedValue(
-            \json_decode($scenarioContent, associative: true, flags: \JSON_THROW_ON_ERROR),
-            $scenarioPath,
+            \json_decode($scenarioJson, associative: false, flags: \JSON_THROW_ON_ERROR),
+            $context,
         );
     }
 
     /**
+     * @param mixed $decodedValue valeur décodée par json_decode() sans
+     *                            tableaux associatifs : un objet JSON est
+     *                            un \stdClass, une liste JSON un tableau
+     *
      * @throws \UnexpectedValueException si la valeur n’est pas un objet JSON
      */
     public static function fromDecodedValue(mixed $decodedValue, string $context): self
     {
-        if (!\is_array($decodedValue) || ([] !== $decodedValue && \array_is_list($decodedValue))) {
+        if (!$decodedValue instanceof \stdClass) {
             throw new \UnexpectedValueException(\sprintf('%s : objet JSON attendu.', $context));
         }
 
         $properties = [];
-        foreach ($decodedValue as $key => $propertyValue) {
+        foreach (\get_object_vars($decodedValue) as $key => $propertyValue) {
             $properties[(string) $key] = $propertyValue;
         }
 
