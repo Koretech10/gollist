@@ -39,7 +39,7 @@ L’interface est en français uniquement. iOS n’est pas prévu.
 
 ## Développement
 
-Le code est écrit en grande partie par une IA et relu par un humain. Les règles de travail et de codage sont dans [`CLAUDE.md`](CLAUDE.md). L’installation du poste de développement est décrite dans [`docs/installation-poste-dev.md`](docs/installation-poste-dev.md). L’arborescence du client Flutter est présentée, avec ses équivalents Symfony, dans [`docs/arborescence-client.md`](docs/arborescence-client.md). Une fois le poste prêt, `make up` démarre le serveur sur `https://localhost`, et `make help` liste les autres commandes.
+Le code est écrit en grande partie par une IA et relu par un humain. Les règles de travail sont dans [`CLAUDE.md`](CLAUDE.md), les normes de codage dans [`docs/normes/`](docs/normes/). L’installation du poste de développement est décrite dans [`docs/installation-poste-dev.md`](docs/installation-poste-dev.md). L’arborescence du client Flutter est présentée, avec ses équivalents Symfony, dans [`docs/arborescence-client.md`](docs/arborescence-client.md). Une fois le poste prêt, `make up` démarre le serveur sur `https://localhost`, et `make help` liste les autres commandes.
 
 Le projet n’accepte pas de contributions extérieures pour le moment.
 

@@ -19,7 +19,7 @@ android {
         applicationId = "fr.koretech.gollist"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        // Android 10 minimum (CLAUDE.md §8.8).
+        // Android 10 minimum (docs/normes/client.md §8).
         minSdk = 29
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Style du serveur : @Symfony, plus les règles de CLAUDE.md §7.1.
+// Style du serveur : @Symfony, plus les règles de docs/normes/server.md §1.
 
 $projectDirectory = \dirname(__DIR__, 2);
 

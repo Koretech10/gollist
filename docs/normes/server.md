@@ -1,0 +1,181 @@
+# Gollist — Normes du serveur (PHP / Symfony)
+
+Chargées par `server/CLAUDE.md` quand on travaille dans `server/`. Elles complètent les normes communes (`commun.md`).
+
+Ces règles sont volontairement nombreuses pendant la construction. Une fois la V1 terminée, les relire et **retirer celles qui n’ont servi à rien** (jamais appliquées, ou redondantes avec PHPStan et PHP-CS-Fixer).
+
+---
+
+## 1. Socle
+
+- PHP 8.5, la version de l’image (exigée par `composer.json`).
+- Chaque fichier commence par `declare(strict_types=1);`.
+- Style : ruleset `@Symfony` + règles de `server/config/checkers/php-cs-fixer.php` (imports triés, `?Type` compact, pas de `else` inutile…).
+- PHPStan **niveau max** + `strict-rules` + `phpstan-doctrine` + `phpstan-symfony` + `deprecation-rules`. Toute nouvelle erreur est corrigée, pas ignorée ni ajoutée à une baseline.
+- **Comparaisons Yoda** : `null === $value`, `false === $isChecked`.
+- Fonctions natives préfixées d’un antislash : `\sprintf()`, `\array_map()`, `\str_starts_with()`.
+- Virgule finale sur toutes les listes multi-lignes (arguments, paramètres, tableaux).
+- Promotion de propriétés dans les constructeurs ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
+- Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
+- Constantes typées : `public const string ROLE_ADMIN = 'ROLE_ADMIN';`.
+- `match` plutôt que `switch`.
+- Tableaux typés en PHPDoc (`list<Operation>`, `array<string, mixed>`, `array{…}`). Un *array shape* réutilisé (lot d’opérations, instantané…) est déclaré **une seule fois** en `@phpstan-type`, puis importé avec `@phpstan-import-type`.
+- Cast PHPDoc avant un retour non typé par Doctrine :
+  ```php
+  /** @var ?Item */
+  return $this->createQueryBuilder('item')->…->getOneOrNullResult();
+  ```
+
+## 2. Organisation par domaine
+
+Le métier vit dans `src/Domain/<Domaine>/` (PascalCase, singulier). Les classes liées au framework restent dans les dossiers Symfony à la racine de `src/`.
+
+Domaines : `Core` (transversal et technique : santé du serveur…), `Sync` (opérations, HLC, résolution des conflits, écrasements, notifications, rattrapage, purge), `ShoppingList` (listes, catégories, articles), `Template` (modèles), `User` (comptes, invitations, jetons).
+
+| Dossier du domaine | Contenu |
+|---|---|
+| `Entity/` | Entités Doctrine |
+| `Enum/` | Enums PHP adossés `string` |
+| `Command/` + `CommandHandler/` | Écritures (bus `command.bus`) |
+| `Query/` + `QueryHandler/` | Lectures complexes (bus `query.bus`), si besoin |
+| `ApiResource/` | Ressources API Platform qui ne sont pas des entités (`Health`, `Snapshot`) |
+| `DTO/` | Objets d’entrée de l’API (`input` d’une opération) |
+| `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
+| `ApiProcessor/` | *Processors* API Platform : écritures, qui dispatchent une commande |
+| `Exception/` | Exceptions du domaine |
+| `Resolver/`, `Clock/`… | Services purs du moteur de synchronisation (`Sync` uniquement) |
+
+Le moteur de synchronisation garde ses règles de résolution dans des **services purs** (valeurs + HLC en entrée, décision en sortie), sans dépendance à Doctrine : ce sont eux qu’exécutent les scénarios partagés.
+
+En dehors du domaine :
+
+| Emplacement | Contenu |
+|---|---|
+| `src/Repository/<Domaine>/` | Repositories Doctrine |
+| `src/Security/` | Authentification, `UserChecker`, voters éventuels |
+| `src/Console/Command/<Domaine>/` | Commandes console |
+
+## 3. Nommage
+
+| Élément | Convention | Exemple |
+|---|---|---|
+| Commande | `<Verbe><Objet>Command` | `ApplyOperationBatchCommand` |
+| Handler | `<NomDeLaCommande>Handler` | `ApplyOperationBatchCommandHandler` |
+| Query | `Get<Objet>[For<Contexte>]Query` | `GetOperationsSinceSequenceQuery` |
+| DTO d’entrée | `<Objet>Input` | `OperationBatchInput` |
+| Ressource qui n’est pas une entité | nom de l’objet exposé | `Snapshot`, `Health` |
+| Provider / processor | `<Ressource>Provider` / `<Verbe><Ressource>Processor` | `SnapshotProvider`, `PushOperationBatchProcessor` |
+| Exception | `<Problème>Exception` + constructeurs nommés | `UnknownSyncFieldException::forEntityTypeAndField()` |
+| Méthode de repository renvoyant un QB | suffixe `QueryBuilder` | `findActiveListsQueryBuilder()` |
+| Alias DQL | nom complet de l’entité en snake_case | `shopping_list`, `template_item` |
+
+## 4. Entités
+
+- Mapping par **attributs importés individuellement** (`use Doctrine\ORM\Mapping\Column;` → `#[Column]`), sans préfixe `ORM\`.
+- Table nommée explicitement en snake_case (`shopping_list`, `template_category`). `user` est réservé dans PostgreSQL : la table s’appelle `app_user`.
+- Identifiant **ULID** fourni par le client, stocké en `string(26)` :
+  ```php
+  #[Id]
+  #[Column(length: 26)]
+  #[GeneratedValue(strategy: 'NONE')]
+  private string $id;
+  ```
+- Propriétés `private`, champs obligatoires passés au **constructeur** ; setters `void`.
+- Booléens : getter `isXxx()`.
+- Enums mappés avec `#[Column(enumType: Xxx::class)]`.
+- Méthodes métier dérivées autorisées dans l’entité (`isDeleted()`).
+- Collections typées pour PHPStan : `/** @var Collection<int, Item> */` sur la propriété, `@return Collection<int, Item>` sur le getter.
+- JSON : `type: 'json'`.
+- Les lectures métier excluent les pierres tombales ; seuls le rattrapage, l’instantané et l’historique les voient.
+
+## 5. Enums
+
+- Toujours *backed* `string`, cas en `UPPER_SNAKE_CASE`, valeurs en `lower_snake_case`, sauf quand la valeur fait partie du protocole (`commun.md` §2) : elle reprend alors exactement la valeur du protocole.
+- Libellé éventuel porté par l’enum (`label(): string`, en français) via `match`.
+
+## 6. Commandes et handlers (Messenger)
+
+- Les écritures passent **toujours** par une commande dispatchée sur `command.bus` : un *processor* d’API Platform ne persiste jamais directement, et le *processor* Doctrine par défaut n’est jamais utilisé.
+- Tout est **synchrone** : pas de transport asynchrone ni de worker (cible : 1 vCPU, 1 Go de RAM).
+- Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé. L’auteur y est passé explicitement depuis l’utilisateur authentifié.
+- Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, déclaré par l’option `input` de l’opération : API Platform le désérialise et le valide avant d’appeler le *processor*.
+- Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
+- La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
+
+Nommage des bus injectés :
+
+| Variable / propriété | Bus |
+|---|---|
+| `$commandBus` | `command.bus` |
+| `$queryBus` | `query.bus` |
+
+`$messageBus` est interdit.
+
+## 7. Repositories
+
+- Étendent `ServiceEntityRepository`.
+- QueryBuilder chaîné, un appel par ligne, `andWhere()` (jamais `where()`), paramètres nommés, `;` seul sur la dernière ligne :
+  ```php
+  return $this->createQueryBuilder('operation')
+      ->andWhere('operation.serverSequence > :lastKnownSequence')
+      ->setParameter('lastKnownSequence', $lastKnownSequence)
+      ->orderBy('operation.serverSequence', 'ASC')
+      ->getQuery()
+      ->getResult()
+  ;
+  ```
+- Alias DQL : entité racine en snake_case complet, jointures nommées comme le champ (`shopping_list`, `category`), jamais d’alias d’une lettre.
+- Recherche unitaire : `findOneByX(): ?X` et `getByX(): X`, qui lève `XNotFoundException::forX()`.
+- Retours de `getResult()` typés par `/** @var list<X> */` ; scalaires vérifiés (`\is_string()`…).
+
+## 8. API (API Platform)
+
+- Toute l’API passe par **API Platform** ; aucun contrôleur Symfony.
+- Une ressource se déclare de deux façons :
+  - par les **attributs API Platform sur l’entité** Doctrine, quand l’API expose l’entité telle quelle ;
+  - par une **classe dédiée** du dossier `ApiResource/` du domaine, servie par un *provider* de `ApiProvider/` (et un *processor* de `ApiProcessor/` pour les écritures), quand ce qu’expose l’API n’est pas une entité (instantané, lot d’opérations, santé du serveur).
+- API JSON uniquement (format `json`, pas de JSON-LD), sous le préfixe `/api`, chemins en anglais et en kebab-case (`/api/operations`, `/api/snapshot`).
+- Noms de route : option `name` de chaque opération, `api.<domaine_snake>.<action>` (`api.sync.push_operations`).
+- *Provider* et *processor* minces : lire ou dispatcher la commande, renvoyer le résultat. Aucune règle métier.
+- Utilisateur courant : `Security::getUser()` dans le *provider* ou le *processor*.
+- Contrôle d’accès sur l’opération (option `security`) ; `access_control` de `security.yaml` est réservé aux règles génériques (routes publiques, `^/api`).
+- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform.
+- La documentation (Swagger UI, OpenAPI, point d’entrée `/api`) n’est servie qu’en dev, comme catalogue des routes ; elle est désactivée en production. Scalar et ReDoc restent désactivés : Scalar charge son script depuis un CDN.
+
+## 9. Sécurité
+
+- Deux rôles seulement : `ROLE_USER` et `ROLE_ADMIN` (qui inclut `ROLE_USER`). Aucun autre rôle.
+- Mots de passe : `password_hashers` en `auto` (bcrypt ou Argon2).
+- Jetons de session révocables. Un compte désactivé est refusé **à chaque requête** (`UserChecker`), ses jetons sont invalidés et ses abonnements Mercure coupés.
+- Liens d’invitation à usage unique ; pas d’inscription libre.
+- Mercure : uniquement des mises à jour privées, accessibles avec un jeton d’abonnement émis par l’API.
+
+## 10. Exceptions
+
+- Toute erreur métier levée par le domaine est une exception **du domaine**, jamais `\LogicException`, `\InvalidArgumentException` ou `\RuntimeException` génériques.
+- `src/Domain/<Domaine>/Exception/<Problème>Exception.php`, `class XException extends \Exception`.
+- Nom qui décrit le problème : `<X>NotFoundException`, `Invalid<X>Exception`, `<X>CannotBe<Action>Exception`…
+- Construite **uniquement** par des constructeurs nommés statiques (`forId()`, `forEntityTypeAndField()`) : jamais de `new XException('…')` à l’endroit où on la lève.
+- Message en français construit par `\sprintf()` avec l’identifiant utile, pour être exploitable dans les journaux.
+- `@throws` déclaré sur les méthodes qui les propagent.
+- Les exceptions techniques du framework restent celles de Symfony (`AccessDeniedHttpException`, `ServiceUnavailableHttpException`…), qu’API Platform convertit au format d’erreur de l’API.
+
+## 11. Migrations
+
+- Générées par `bin/console doctrine:migrations:diff`, puis **relues** : le SQL est toujours vérifié avant commit.
+- `getDescription()` renseignée en français.
+- SQL en heredoc `<<<'SQL'`, formaté.
+- `down()` implémentée, ou explicitement irréversible pour les migrations de données.
+
+## 12. Console et journaux
+
+- Commande console : `src/Console/Command/<Domaine>/XConsoleCommand.php`, `#[AsCommand(name: 'app:<domaine>:<action>', description: '…')]`, `SymfonyStyle`, `return Command::SUCCESS`. Elle dispatche des commandes Messenger ; la logique est dans les handlers (ex. `app:sync:purge` pour la purge à 90 jours).
+- Journaux par Monolog vers la sortie d’erreur du conteneur, en français. Aucun envoi vers un service extérieur.
+
+## 13. Tests
+
+- PHPUnit dans `tests/`, en miroir de `src/`.
+- Méthodes en camelCase préfixées par `test` (`testRejectsAnOperationOnADeletedItem`).
+- Assertions statiques : `self::assertSame()`.
+- Jeux de données par `#[DataProvider]`.
+- Contrairement à l’usage courant, les handlers du domaine `Sync` sont testés : ils portent le cœur du produit.
