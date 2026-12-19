@@ -163,7 +163,7 @@ Refs: F08
 | Élément | Langue |
 |---|---|
 | Code : classes, méthodes, variables, fichiers, schéma de base, routes d’API | anglais |
-| Commentaires, messages de commit, descriptions de migration, messages d’exception | français |
+| Commentaires, messages de commit, descriptions de migration et de test, messages d’exception | français |
 | Textes affichés (interface, aide, notifications), routes visibles dans la barre d’adresse de la PWA | français |
 
 L’interface est en français uniquement : pas de fichiers de traduction, libellés en dur.
@@ -520,7 +520,7 @@ lib/
 - On teste ce qui est **critique** : moteur de synchronisation, résolution des conflits, grammaire, normalisation, fusion, annulation, migrations du schéma local. Pas la mutabilité des entités ni les accesseurs.
 - Aucun test ne dépend de l’heure réelle, du hasard ou du réseau : horloge, générateur d’ULID et transport sont injectés.
 - Les scénarios hors ligne sont simulés (plusieurs appareils factices, transport factice, ordre d’arrivée contrôlé), sans `sleep`.
-- Noms de test en anglais, décrivant le comportement attendu.
+- Un test décrit le comportement attendu. Son nom de méthode est du code, donc en anglais (`testRejectsAnOperationOnADeletedItem`). Sa description, quand le langage en permet une, est un commentaire, donc en français : chaîne de `test()` et de `group()` en Dart, clé d’un jeu de données `#[DataProvider]` en PHP.
 
 ### 9.2 Côté Dart
 
