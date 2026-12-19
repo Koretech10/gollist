@@ -45,6 +45,7 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 │   ├── compose.override.yaml    # surcharge de développement (ajoutée par le Makefile)
 │   └── php/                     # image FrankenPHP : Dockerfile, Caddyfile, configuration PHP, point d’entrée
 ├── docs/
+│   ├── arborescence-client.md
 │   ├── cahier-des-charges.md
 │   ├── installation-poste-dev.md
 │   └── plan-de-developpement.md
@@ -53,7 +54,9 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 │   ├── tests/                   # PHPUnit, en miroir de src/ (voir §9.4)
 │   ├── .env                     # toutes les variables, avec leurs valeurs par défaut (commité)
 │   └── .env.local               # valeurs de l’instance : l’unique fichier à remplir (ignoré par Git)
-├── client/                      # Flutter, Android + PWA (voir §8)
+├── client/                      # Flutter, Android + PWA (voir §8 et docs/arborescence-client.md)
+│   ├── lib/                     # code de l’application (voir §8.3)
+│   ├── test/                    # tests, en miroir de lib/ (voir §9.2)
 │   └── assets/help/             # aide intégrée, en Markdown, en français
 └── shared/
     └── sync-scenarios/          # cas JSON exécutés par les tests PHP ET Dart (voir §9.3)
@@ -447,7 +450,7 @@ Application du §5.8 au Dart :
 
 ### 8.3 Organisation de `lib/`
 
-Même découpage que le serveur (§7.2), quand il a un sens côté client :
+Même découpage que le serveur (§7.2), quand il a un sens côté client. `docs/arborescence-client.md` présente le reste de `client/` et ses équivalents Symfony :
 
 ```
 lib/
