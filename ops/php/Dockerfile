@@ -14,19 +14,19 @@ SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
 WORKDIR /app
 
 # hadolint ignore=DL3008
-RUN <<-EOF
-	apt-get update
-	apt-get install -y --no-install-recommends \
-		file \
-		git
-	install-php-extensions \
-		@composer \
-		apcu \
-		intl \
-		opcache \
-		pdo_pgsql \
-		zip
-	rm -rf /var/lib/apt/lists/*
+RUN <<EOF
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        file \
+        git
+    install-php-extensions \
+        @composer \
+        apcu \
+        intl \
+        opcache \
+        pdo_pgsql \
+        zip
+    rm -rf /var/lib/apt/lists/*
 EOF
 
 # https://getcomposer.org/doc/03-cli.md#composer-allow-superuser
@@ -52,14 +52,14 @@ ENV APP_ENV=dev
 ENV XDEBUG_MODE=off
 ENV FRANKENPHP_WORKER_CONFIG=watch
 
-RUN <<-EOF
-	mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
-	install-php-extensions xdebug
-	git config --system --add safe.directory /app
-	# var/ est un volume anonyme, initialisé avec ces droits : l’utilisateur
-	# du poste peut y écrire lors des commandes Composer (make up).
-	mkdir -p /app/var
-	chmod 1777 /app/var
+RUN <<EOF
+    mv "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
+    install-php-extensions xdebug
+    git config --system --add safe.directory /app
+    # var/ est un volume anonyme, initialisé avec ces droits : l’utilisateur
+    # du poste peut y écrire lors des commandes Composer (make up).
+    mkdir -p /app/var
+    chmod 1777 /app/var
 EOF
 
 COPY --link frankenphp/conf.d/20-app.dev.ini $PHP_INI_DIR/app.conf.d/
