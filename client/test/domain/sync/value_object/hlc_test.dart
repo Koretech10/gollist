@@ -33,6 +33,8 @@ void main() {
       'compteur trop court': '1734567890123-000-$deviceId',
       'appareil en minuscules': '1734567890123-0000-${deviceId.toLowerCase()}',
       'appareil qui n’est pas un ULID': '1734567890123-0000-appareil',
+      'appareil commençant au-delà de 7':
+          '1734567890123-0000-81JFZ8Q3V2N6R4T7W9X0Y1Z2A3',
       'séparateur différent': '1734567890123_0000_$deviceId',
       'saut de ligne final': '1734567890123-0000-$deviceId\n',
     };
@@ -74,6 +76,25 @@ void main() {
         throwsA(isA<InvalidHlcException>()),
       );
     });
+
+    test('appareil commençant au-delà de 7', () {
+      expect(
+        () => Hlc(
+          milliseconds: 0,
+          counter: 0,
+          deviceId: 'Z1JFZ8Q3V2N6R4T7W9X0Y1Z2A3',
+        ),
+        throwsA(isA<InvalidHlcException>()),
+      );
+    });
+  });
+
+  test('accepte le plus grand ULID', () {
+    final Hlc hlc = Hlc.fromString(
+      '1734567890123-0000-7ZZZZZZZZZZZZZZZZZZZZZZZZZ',
+    );
+
+    expect(hlc.deviceId, '7ZZZZZZZZZZZZZZZZZZZZZZZZZ');
   });
 
   test('l’ordre alphabétique est l’ordre chronologique', () {

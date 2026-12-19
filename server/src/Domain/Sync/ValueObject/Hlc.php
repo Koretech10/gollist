@@ -20,9 +20,11 @@ readonly class Hlc implements \Stringable
     public const int MAX_MILLISECONDS = 9999999999999;
     public const int MAX_COUNTER = 9999;
 
-    // D : sans lui, « $ » accepterait un saut de ligne final.
-    private const string DEVICE_ID_PATTERN = '/^[0-9A-HJKMNP-TV-Z]{26}$/D';
-    private const string FORMAT_PATTERN = '/^(\d{13})-(\d{4})-([0-9A-HJKMNP-TV-Z]{26})$/D';
+    // Un ULID commence par un horodatage de 48 bits écrit sur 50 bits : son
+    // premier caractère ne dépasse donc pas 7. D : sans lui, « $ »
+    // accepterait un saut de ligne final.
+    private const string DEVICE_ID_PATTERN = '/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/D';
+    private const string FORMAT_PATTERN = '/^(\d{13})-(\d{4})-([0-7][0-9A-HJKMNP-TV-Z]{25})$/D';
 
     /**
      * @param int    $milliseconds millisecondes depuis le 1er janvier 1970, en UTC

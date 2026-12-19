@@ -43,9 +43,13 @@ class Hlc implements Comparable<Hlc> {
   static const int maxMilliseconds = 9999999999999;
   static const int maxCounter = 9999;
 
-  static final RegExp _deviceIdPattern = RegExp(r'^[0-9A-HJKMNP-TV-Z]{26}$');
+  // Un ULID commence par un horodatage de 48 bits écrit sur 50 bits : son
+  // premier caractère ne dépasse donc pas 7.
+  static final RegExp _deviceIdPattern = RegExp(
+    r'^[0-7][0-9A-HJKMNP-TV-Z]{25}$',
+  );
   static final RegExp _formatPattern = RegExp(
-    r'^(\d{13})-(\d{4})-([0-9A-HJKMNP-TV-Z]{26})$',
+    r'^(\d{13})-(\d{4})-([0-7][0-9A-HJKMNP-TV-Z]{25})$',
   );
 
   /// Millisecondes depuis le 1er janvier 1970, en UTC.

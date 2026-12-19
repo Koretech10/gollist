@@ -51,6 +51,7 @@ class HlcTest extends TestCase
         yield 'compteur trop court' => ['1734567890123-000-'.self::DEVICE_ID];
         yield 'appareil en minuscules' => ['1734567890123-0000-'.\strtolower(self::DEVICE_ID)];
         yield 'appareil qui n’est pas un ULID' => ['1734567890123-0000-appareil'];
+        yield 'appareil commençant au-delà de 7' => ['1734567890123-0000-81JFZ8Q3V2N6R4T7W9X0Y1Z2A3'];
         yield 'séparateur différent' => ['1734567890123_0000_'.self::DEVICE_ID];
         yield 'saut de ligne final' => ['1734567890123-0000-'.self::DEVICE_ID."\n"];
     }
@@ -73,6 +74,14 @@ class HlcTest extends TestCase
         yield 'horodatage négatif' => [-1, 0, self::DEVICE_ID];
         yield 'horodatage au-delà de 13 chiffres' => [10000000000000, 0, self::DEVICE_ID];
         yield 'appareil qui n’est pas un ULID' => [0, 0, 'appareil'];
+        yield 'appareil commençant au-delà de 7' => [0, 0, 'Z1JFZ8Q3V2N6R4T7W9X0Y1Z2A3'];
+    }
+
+    public function testAcceptsTheGreatestUlid(): void
+    {
+        $hlc = Hlc::fromString('1734567890123-0000-7ZZZZZZZZZZZZZZZZZZZZZZZZZ');
+
+        self::assertSame('7ZZZZZZZZZZZZZZZZZZZZZZZZZ', $hlc->getDeviceId());
     }
 
     public function testAlphabeticalOrderIsChronologicalOrder(): void
