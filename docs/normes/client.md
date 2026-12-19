@@ -114,6 +114,7 @@ lib/
 ## 9. Tests
 
 - `test/` en miroir de `lib/`, pour les fichiers de test (`*_test.dart`) seulement.
-- Les utilitaires de test (implémentations factices, comme une horloge fixe ou un générateur aléatoire scripté) vivent dans `test/helpers/`, hors du miroir, et ne contiennent aucun test. Hors de `lib/`, ils ne sont pas dans le paquet : les tests les importent par un chemin relatif, seule exception au §1.
+- Les tests qui jouent les scénarios partagés (`commun.md` §3.2) font exception au miroir : ils vivent dans `test/shared/scenario/<domaine>/`, en miroir de `shared/scenarios/<domaine>/`, comme `tests/Shared/Scenario/` côté serveur (`server.md` §13).
+- Les utilitaires de test (implémentations factices, comme une horloge fixe ou un générateur aléatoire scripté) vivent dans `test/helpers/`, hors du miroir, et ne contiennent aucun test. Ils s’y rangent comme dans le domaine : un objet-valeur va dans `test/helpers/value_object/`. Hors de `lib/`, ils ne sont pas dans le paquet : les tests les importent par un chemin relatif, seule exception au §1.
 - Grammaire et normalisation des désignations : **100 % des branches**. Chaque unité, conversion, format de saisie et cas laissé inchangé a son propre cas ; les exemples du cahier des charges sont tous des cas de test.
 - Cas tabulaires (liste d’entrées et de résultats attendus) plutôt que des tests copiés-collés.

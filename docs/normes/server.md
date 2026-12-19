@@ -180,7 +180,9 @@ Nommage des bus injectés :
 
 ## 13. Tests
 
-- PHPUnit dans `tests/`, en miroir de `src/`.
+- PHPUnit dans `tests/`, en miroir de `src/`, pour les classes de test (`*Test.php`) seulement.
+- Les utilitaires de test (lecture des scénarios partagés, implémentations factices…) vivent dans `tests/Helper/` (espace de noms `App\Tests\Helper`), hors du miroir, et ne contiennent aucun test, comme `test/helpers/` côté client (`client.md` §9). Ils s’y rangent comme dans le domaine : un objet-valeur va dans `tests/Helper/ValueObject/`.
+- Les tests qui jouent les scénarios partagés (`commun.md` §3.2) vérifient un contrat commun au PHP et au Dart, pas une classe : ils font exception au miroir et vivent dans `tests/Shared/Scenario/<Domaine>/` (espace de noms `App\Tests\Shared\Scenario\<Domaine>`), en miroir de `shared/scenarios/<domaine>/`.
 - Méthodes en camelCase préfixées par `test` (`testRejectsAnOperationOnADeletedItem`).
 - Assertions statiques : `self::assertSame()`.
 - Jeux de données par `#[DataProvider]`.

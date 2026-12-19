@@ -100,5 +100,5 @@ Le relecteur est développeur PHP. Le code, surtout côté Dart, doit se compren
 ### 3.2 Scénarios partagés (`shared/sync-scenarios/`)
 
 - Un fichier JSON par scénario : état initial, opérations par appareil avec leur ordre d’arrivée, état final attendu, notifications d’écrasement attendues.
-- Exécutés par PHPUnit **et** par `flutter test` : une même entrée doit produire le même résultat des deux côtés.
+- Exécutés par PHPUnit **et** par `flutter test` : une même entrée doit produire le même résultat des deux côtés. Les tests qui les jouent sont rangés à part, dans `server/tests/Shared/Scenario/` et `client/test/shared/scenario/` (`server.md` §13, `client.md` §9).
 - Couvrent au minimum chaque ligne du tableau « Règles de résolution automatique » du cahier des charges, la synchronisation d’une fusion d’articles (modification du libellé conservé et suppression de l’autre, face à des modifications concurrentes) et les cas de notification. La détection et le cumul des doublons, exécutés uniquement en Dart, ont leurs propres tests côté client.
