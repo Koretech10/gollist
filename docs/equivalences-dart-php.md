@@ -71,7 +71,7 @@ class Foo {
   int? qux;               // nullable, vaut null par défaut
   static int _total = 0;  // statique
 
-  int get doubledBar => bar * 2; // getter calculé
+  int get doubledBar => bar * 2; // getter calculé, interdit dans le projet
 }
 ```
 
@@ -101,6 +101,8 @@ class Foo
 | `int? foo;` | `public ?int $foo = null;` |
 | `static int _foo = 0;` | `private static int $foo = 0;` |
 | `int get foo => _bar.baz;` (getter calculé, lu `object.foo`) | `public function getFoo(): int` (lu `$object->getFoo()`) |
+
+Le projet n’utilise pas de getter calculé : comme en PHP, il écrit une méthode `int getFoo()` (`docs/normes/client.md` §2). Seuls les getters imposés par le SDK ou une bibliothèque, comme `hashCode`, restent des getters.
 
 ## Constructeur et promotion de propriété
 
@@ -364,7 +366,9 @@ class Foo {
   }
 
   @override
-  int get hashCode => bar.hashCode;
+  int get hashCode {
+    return bar.hashCode;
+  }
 }
 
 Foo(bar: 1) == Foo(bar: 1); // true grâce à la redéfinition, false sans elle
