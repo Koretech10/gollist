@@ -53,7 +53,7 @@ Objectif : les règles de résolution existent en PHP et en Dart, et les scénar
 
 | PR | Avancement | Contenu | Comment tester |
 |---|---|---|---|
-| 1.1 | À faire | Dart : horloge injectable, générateur d’ULID, `Hlc` et `HlcFactory` (génération, réception d’une horloge distante, format fixe, comparaison). | Tests unitaires : ordre alphabétique = ordre chronologique, horloge locale en retard, compteur. |
+| 1.1 | ✅ Faite | Dart : horloge injectable, générateur d’ULID, `Hlc` et `HlcFactory` (génération, réception d’une horloge distante, format fixe, comparaison), interface `LastHlcRepository` du dernier HLC de l’appareil. | Tests unitaires : ordre alphabétique = ordre chronologique, horloge locale en retard, compteur. |
 | 1.2 | À faire | PHP : mêmes `Hlc` et `HlcFactory` sur `ClockInterface`. Format des scénarios partagés (`shared/sync-scenarios/`) et lecteurs PHPUnit et Dart, avec les scénarios HLC. Cible `make check` ; le hook vérifie les deux côtés quand un commit touche `shared/`. | `make check` : les mêmes fichiers JSON passent des deux côtés. |
 | 1.3 | À faire | Résolveur par champ (PHP et Dart) : modifications d’articles différents, de champs différents, du même champ (« le plus récent gagne »). Scénarios correspondants. | Scénarios partagés des trois premières lignes du tableau « Règles de résolution automatique ». |
 | 1.4 | À faire | Détection des écrasements (`previousHlc`) et notifications attendues dans les scénarios ; cocher deux fois le même article ne notifie pas. | Scénarios d’écrasement, des deux côtés. |
