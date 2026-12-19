@@ -31,7 +31,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 
 Le métier vit dans `src/Domain/<Domaine>/` (PascalCase, singulier). Les classes liées au framework restent dans les dossiers Symfony à la racine de `src/`.
 
-Domaines : `Core` (transversal et technique : santé du serveur…), `Sync` (opérations, HLC, résolution des conflits, écrasements, notifications, rattrapage, purge), `ShoppingList` (listes, catégories, articles), `Template` (modèles), `User` (comptes, invitations, jetons).
+Domaines : `Core` (transversal et technique : santé du serveur, horloge, ULID…), `Sync` (opérations, HLC, résolution des conflits, écrasements, notifications, rattrapage, purge), `ShoppingList` (listes, catégories, articles), `Template` (modèles), `User` (comptes, invitations, jetons).
 
 | Dossier du domaine | Contenu |
 |---|---|
@@ -44,7 +44,10 @@ Domaines : `Core` (transversal et technique : santé du serveur…), `Sync` (op�
 | `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
 | `ApiProcessor/` | *Processors* API Platform : écritures, qui dispatchent une commande |
 | `Exception/` | Exceptions du domaine |
-| `Resolver/`, `Clock/`… | Services purs du moteur de synchronisation (`Sync` uniquement) |
+| `Resolver/`… | Services purs du moteur de synchronisation (`Sync` uniquement) |
+| `Util/` | Utilitaires purs (horloge dans `Core`) |
+| `Factory/` | Fabriques sans mémoire d’objets-valeurs (`HlcFactory` dans `Sync`) : un état qui doit durer va en base |
+| `ValueObject/` | Objets-valeurs : immuables, sans identité, valides dès leur construction et égaux à valeurs égales (`Hlc`) |
 
 Le moteur de synchronisation garde ses règles de résolution dans des **services purs** (valeurs + HLC en entrée, décision en sortie), sans dépendance à Doctrine : ce sont eux qu’exécutent les scénarios partagés.
 

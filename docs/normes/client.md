@@ -44,13 +44,17 @@ lib/
 ├── main.dart                 # point d’entrée : lance GollistApp
 ├── gollist_app.dart          # racine de l’application : thèmes, écran d’accueil
 ├── domain/
+│   ├── core/
+│   │   └── util/             # Dart pur : horloge, générateur d’ULID
 │   ├── sync/                 # opérations, HLC, file d’opérations, rattrapage, réconciliation
 │   │   ├── entity/           # tables drift (équivalent des entités Doctrine)
 │   │   ├── enum/
 │   │   ├── command/          # actions de l’utilisateur : classes immuables
 │   │   ├── command_handler/  # écrivent l’état local et l’opération (§5)
 │   │   ├── exception/
-│   │   ├── clock/            # Dart pur : HLC, horloge, générateur d’ULID
+│   │   ├── factory/          # Dart pur : fabriques d’objets-valeurs (HlcFactory) ; un générateur de chaînes est un utilitaire
+│   │   ├── repository/       # interfaces des repositories, implémentées dans lib/repository/
+│   │   ├── value_object/     # Dart pur : objets-valeurs (Hlc)
 │   │   └── resolver/         # Dart pur : règles de résolution (scénarios partagés)
 │   ├── shopping_list/        # listes, catégories, articles ; mêmes sous-dossiers, plus :
 │   │   ├── parsing/          # Dart pur : grammaire F14, normalisation des désignations
@@ -65,7 +69,8 @@ lib/
 
 - Pas de bus côté client : l’écran appelle directement le handler injecté, qui expose une seule méthode `call()`.
 - Nommage des commandes, handlers et exceptions identique à `server.md` §3 (`CheckItemCommand`, `CheckItemCommandHandler`, `UnknownSyncFieldException`) ; noms de fichiers en `snake_case`.
-- `clock/`, `resolver/`, `parsing/` et `merge/` n’importent **ni Flutter ni drift** : ils ne manipulent que des valeurs. Le reste de `sync/` ne dépend de drift et du réseau qu’à travers des interfaces, pour être testé avec des implémentations factices.
+- Les dossiers `util/`, `factory/`, `value_object/`, `resolver/`, `parsing/` et `merge/` n’importent **ni Flutter ni drift** : ils ne manipulent que des valeurs. Le reste de `sync/` ne dépend de drift et du réseau qu’à travers des interfaces, pour être testé avec des implémentations factices.
+- Les services du domaine (utilitaires, fabriques, handlers, résolveurs…) n’ont **pas de mémoire** : ils ne gardent rien d’un appel à l’autre. Un état qui doit durer, comme le dernier HLC de l’appareil, est lu et enregistré en base par un repository, dont le domaine ne connaît que l’interface.
 - Tous les tests se lancent avec `flutter test`, y compris ceux du Dart pur.
 
 ## 4. Nommage
@@ -107,6 +112,7 @@ lib/
 
 ## 9. Tests
 
-- `test/` en miroir de `lib/`.
+- `test/` en miroir de `lib/`, pour les fichiers de test (`*_test.dart`) seulement.
+- Les utilitaires de test (implémentations factices, comme une horloge fixe ou un générateur aléatoire scripté) vivent dans `test/helpers/`, hors du miroir, et ne contiennent aucun test. Hors de `lib/`, ils ne sont pas dans le paquet : les tests les importent par un chemin relatif, seule exception au §1.
 - Grammaire et normalisation des désignations : **100 % des branches**. Chaque unité, conversion, format de saisie et cas laissé inchangé a son propre cas ; les exemples du cahier des charges sont tous des cas de test.
 - Cas tabulaires (liste d’entrées et de résultats attendus) plutôt que des tests copiés-collés.
