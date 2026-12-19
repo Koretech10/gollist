@@ -37,7 +37,7 @@ Un concept porte le même nom en Dart, en PHP et dans le protocole. Utiliser ces
 | rattrapage | `catchUp` |
 | resynchronisation complète, instantané | `fullResync`, `snapshot` |
 | écrasement | `overwrite` |
-| interprétation d’une ligne | `parse` (dossier `parsing`) |
+| interprétation d’une ligne | `parse` |
 | fusion d’articles | `merge` |
 | annulation | `undo` |
 
