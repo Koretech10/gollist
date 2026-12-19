@@ -37,6 +37,7 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ├── CLAUDE.md
 ├── Makefile                     # commandes de développement courantes (`make help`)
 ├── .editorconfig                # formatage des fichiers (voir docs/normes/commun.md §1.5)
+├── .editorconfig-checker.json   # fichiers exclus de `make editorconfig-check`
 ├── .githooks/pre-commit         # vérifications avant commit (voir §3)
 ├── scripts/
 │   └── doctor.sh                # diagnostic du poste de développement (`make doctor`)
@@ -67,7 +68,7 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 
 Tout fichier d’exploitation (Dockerfile, fichiers compose, configuration de FrankenPHP, de Caddy ou de PHP, point d’entrée des conteneurs, déploiement) vit dans `ops/`. `server/` et `client/` ne contiennent que le code des applications et leur configuration. Les fichiers compose étant dans `ops/`, `docker compose` se lance par le `Makefile`, qui lui passe ces fichiers.
 
-Les configurations des outils de vérification (*checkers*, *linters* et tests) vivent dans `server/config/checkers/` : `php-cs-fixer.php`, `phpstan.neon`, `phpunit.xml`, sans suffixe `.dist`. Leurs chemins sont relatifs à ce dossier, leurs caches vont dans `var/cache/`, ignoré par Git, et le `Makefile` leur passe ce fichier de configuration. Font exception les fichiers qu’un outil ne cherche qu’à un endroit précis : `.editorconfig` à la racine du dépôt, que les éditeurs cherchent en remontant les dossiers.
+Les configurations des outils de vérification (*checkers*, *linters* et tests) vivent dans `server/config/checkers/` : `php-cs-fixer.php`, `phpstan.neon`, `phpunit.xml`, sans suffixe `.dist`. Leurs chemins sont relatifs à ce dossier, leurs caches vont dans `var/cache/`, ignoré par Git, et le `Makefile` leur passe ce fichier de configuration. Font exception les fichiers qu’un outil ne cherche qu’à un endroit précis : `.editorconfig` à la racine du dépôt, que les éditeurs cherchent en remontant les dossiers, et `.editorconfig-checker.json`, à côté de lui, qui vaut pour tout le dépôt.
 
 ---
 
@@ -83,6 +84,7 @@ Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dan
 | `make doctor` | Vérifie le poste de développement : outils, versions et réglages, avec pour chaque manque la commande à lancer ou la section de `docs/installation-poste-dev.md` à suivre. Lançable sans `make` : `bash scripts/doctor.sh`. |
 | `make up` | Installe les dépendances PHP si `composer.json` ou `composer.lock` a changé (Composer tourne dans un conteneur jetable, avec l’utilisateur du poste), puis construit et démarre les conteneurs (`php`, `database`) et attend qu’ils soient prêts. Le serveur répond sur `https://localhost`. Le conteneur `php` n’installe jamais rien lui-même. |
 | `make down` | Arrête les conteneurs. Les données de la base sont conservées. |
+| `make editorconfig-check` | Vérifie que tous les fichiers du dépôt respectent `.editorconfig` (indentation, fins de ligne, encodage, saut de ligne final, espaces en fin de ligne), avec editorconfig-checker dans un conteneur jetable. Les fichiers dont un outil impose le format (`pubspec.lock`, `LICENSE`, coquilles `android/` et `web/`…) sont exclus dans `.editorconfig-checker.json`. Lancé par le hook à chaque commit. |
 | `make hooks` | Active le hook pre-commit du dépôt (`git config core.hooksPath .githooks`). À lancer une fois après le clonage. |
 | `make server-check` | Vérifie le serveur, dans un conteneur jetable : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max), tests (PHPUnit, sur la base de test créée au besoin). Lancé par le hook quand un commit touche `server/`. |
 | `make server-fix` | Corrige le style du serveur (PHP-CS-Fixer). |

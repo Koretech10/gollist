@@ -2,10 +2,10 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor hooks up down server-check server-fix client-check client-fix client-gen
+.PHONY: help doctor hooks editorconfig-check up down server-check server-fix client-check client-fix client-gen
 
 help: ## Liste les commandes disponibles
-	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 doctor: ## Vérifie le poste de développement (outils, versions, réglages)
 	@bash scripts/doctor.sh
@@ -13,6 +13,14 @@ doctor: ## Vérifie le poste de développement (outils, versions, réglages)
 hooks: ## Active le hook pre-commit du dépôt (.githooks/)
 	@git config core.hooksPath .githooks
 	@echo 'Hook pre-commit activé.'
+
+# Format de tous les fichiers du dépôt (.editorconfig), vérifié dans un
+# conteneur jetable. Exclusions : .editorconfig-checker.json.
+EDITORCONFIG_CHECKER = mstruebing/editorconfig-checker:4.1.0
+
+editorconfig-check: ## Vérifie le format de tous les fichiers (.editorconfig)
+	@docker run --rm --user "$$(id -u):$$(id -g)" --volume "$$(pwd):/check:ro" --workdir /check \
+		$(EDITORCONFIG_CHECKER) editorconfig-checker -config .editorconfig-checker.json
 
 # Les fichiers d’exploitation sont dans ops/ : la surcharge de développement
 # s’ajoute explicitement au fichier principal.
