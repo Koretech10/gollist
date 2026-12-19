@@ -1,0 +1,41 @@
+{
+    "description": "Un appareil à l’horloge en retard dépasse le HLC reçu d’un appareil en avance",
+    "devices": {
+        "phone": {
+            "deviceId": "01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "lastHlc": null
+        },
+        "laptop": {
+            "deviceId": "01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "lastHlc": null
+        }
+    },
+    "steps": [
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734571490123,
+            "action": "next",
+            "expectedHlc": "1734571490123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        },
+        {
+            "device": "laptop",
+            "clockMilliseconds": 1734567890123,
+            "action": "receive",
+            "remoteHlc": "1734571490123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "expectedHlc": "1734571490123-0001-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
+        },
+        {
+            "device": "laptop",
+            "clockMilliseconds": 1734567890128,
+            "action": "next",
+            "expectedHlc": "1734571490123-0002-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
+        },
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734571490133,
+            "action": "receive",
+            "remoteHlc": "1734571490123-0002-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "expectedHlc": "1734571490133-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    ]
+}

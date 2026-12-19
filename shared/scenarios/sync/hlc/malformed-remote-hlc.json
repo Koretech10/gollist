@@ -1,0 +1,30 @@
+{
+    "description": "Un HLC distant mal formé est refusé, sans changer le dernier HLC de l’appareil",
+    "devices": {
+        "phone": {
+            "deviceId": "01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "lastHlc": null
+        }
+    },
+    "steps": [
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567890123,
+            "action": "next",
+            "expectedHlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        },
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567890123,
+            "action": "receive",
+            "remoteHlc": "1734567890123-0000-appareil",
+            "expectedError": "invalidHlc"
+        },
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567890123,
+            "action": "next",
+            "expectedHlc": "1734567890123-0001-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    ]
+}

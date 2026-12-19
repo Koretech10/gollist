@@ -8,6 +8,9 @@ services:
             target: frankenphp_dev
         volumes:
             - ../server:/app
+            # Scénarios partagés, lus par les tests PHP : à côté de /app,
+            # comme shared/ est à côté de server/ dans le dépôt.
+            - ../shared:/shared:ro
             - ./php/frankenphp/Caddyfile:/etc/frankenphp/Caddyfile:ro
             - ./php/frankenphp/conf.d/20-app.dev.ini:/usr/local/etc/php/app.conf.d/20-app.dev.ini:ro
             # var/ reste hors du montage : le cache n’appartient pas à root sur le poste.

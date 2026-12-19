@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor hooks editorconfig-check up down server-check server-fix client-check client-fix client-gen
+.PHONY: help doctor hooks editorconfig-check check up down server-check server-fix client-check client-fix client-gen
 
 help: ## Liste les commandes disponibles
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -27,6 +27,10 @@ editorconfig-check: ## Vérifie le format de tous les fichiers (.editorconfig)
 	@docker run --rm --user "$$(id -u):$$(id -g)" --volume "$$(pwd):/check:ro" \
 		--volume "$(GIT_COMMON_DIR):$(GIT_COMMON_DIR):ro" --workdir /check \
 		$(EDITORCONFIG_CHECKER) editorconfig-checker -config .editorconfig-checker.json
+
+# Tout le dépôt : format des fichiers, serveur, puis client. Les scénarios
+# partagés (shared/scenarios/) sont joués des deux côtés.
+check: editorconfig-check server-check client-check ## Vérifie tout le dépôt : format, serveur, client
 
 # Les fichiers d’exploitation sont dans ops/ : la surcharge de développement
 # s’ajoute explicitement au fichier principal.

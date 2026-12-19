@@ -15,12 +15,14 @@ staged_files="$(git diff --cached --name-only --no-renames)"
 echo 'Format des fichiers : make editorconfig-check'
 make --no-print-directory editorconfig-check
 
-if printf '%s\n' "$staged_files" | grep -q '^server/'; then
-    echo 'Commit touchant server/ : make server-check'
+# shared/ contient les scénarios joués des deux côtés : un commit qui le
+# touche vérifie le serveur et le client.
+if printf '%s\n' "$staged_files" | grep -q '^\(server\|shared\)/'; then
+    echo 'Commit touchant server/ ou shared/ : make server-check'
     make --no-print-directory server-check
 fi
 
-if printf '%s\n' "$staged_files" | grep -q '^client/'; then
-    echo 'Commit touchant client/ : make client-check'
+if printf '%s\n' "$staged_files" | grep -q '^\(client\|shared\)/'; then
+    echo 'Commit touchant client/ ou shared/ : make client-check'
     make --no-print-directory client-check
 fi

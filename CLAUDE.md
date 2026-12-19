@@ -63,7 +63,8 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 │   ├── test/                    # tests, en miroir de lib/ (voir docs/normes/client.md §9)
 │   └── assets/help/             # aide intégrée, en Markdown, en français
 └── shared/
-    └── sync-scenarios/          # cas JSON exécutés par les tests PHP ET Dart (voir docs/normes/commun.md §3.2)
+    └── scenarios/
+        └── sync/                # cas JSON exécutés par les tests PHP ET Dart (voir docs/normes/commun.md §3.2)
 ```
 
 Tout fichier d’exploitation (Dockerfile, fichiers compose, configuration de FrankenPHP, de Caddy ou de PHP, point d’entrée des conteneurs, déploiement) vit dans `ops/`. `server/` et `client/` ne contiennent que le code des applications et leur configuration. Les fichiers compose étant dans `ops/`, `docker compose` se lance par le `Makefile`, qui lui passe ces fichiers.
@@ -74,7 +75,7 @@ Les configurations des outils de vérification (*checkers*, *linters* et tests) 
 
 ## 3. Commandes et vérifications avant commit
 
-Les commandes récurrentes sont regroupées dans un `Makefile` racine (`make help` les liste) : toujours passer par lui plutôt que de retaper les commandes. Un hook pre-commit (`.githooks/pre-commit`) lance les vérifications du côté touché par le commit, y compris pour les commits manuels.
+Les commandes récurrentes sont regroupées dans un `Makefile` racine (`make help` les liste) : toujours passer par lui plutôt que de retaper les commandes. Un hook pre-commit (`.githooks/pre-commit`) lance les vérifications du côté touché par le commit, y compris pour les commits manuels ; un commit qui touche `shared/` vérifie les deux côtés.
 
 Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dans la PR où elle fonctionne (voir `docs/plan-de-developpement.md`, lot 0).
 
@@ -85,10 +86,11 @@ Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dan
 | `make up` | Installe les dépendances PHP si `composer.json` ou `composer.lock` a changé (Composer tourne dans un conteneur jetable, avec l’utilisateur du poste), puis construit et démarre les conteneurs (`php`, `database`) et attend qu’ils soient prêts. Le serveur répond sur `https://localhost`. Le conteneur `php` n’installe jamais rien lui-même. |
 | `make down` | Arrête les conteneurs. Les données de la base sont conservées. |
 | `make editorconfig-check` | Vérifie que tous les fichiers du dépôt respectent `.editorconfig` (indentation, fins de ligne, encodage, saut de ligne final, espaces en fin de ligne), avec editorconfig-checker dans un conteneur jetable. Les fichiers dont un outil impose le format (`pubspec.lock`, `LICENSE`, coquilles `android/` et `web/`…) sont exclus dans `.editorconfig-checker.json`. Lancé par le hook à chaque commit. |
+| `make check` | Vérifie tout le dépôt : `make editorconfig-check`, `make server-check` puis `make client-check`. Les scénarios partagés (`shared/scenarios/`) sont joués des deux côtés. |
 | `make hooks` | Active le hook pre-commit du dépôt (`git config core.hooksPath .githooks`). À lancer une fois après le clonage. |
-| `make server-check` | Vérifie le serveur, dans un conteneur jetable : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max), tests (PHPUnit, sur la base de test créée au besoin). Lancé par le hook quand un commit touche `server/`. |
+| `make server-check` | Vérifie le serveur, dans un conteneur jetable : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max), tests (PHPUnit, sur la base de test créée au besoin). Lancé par le hook quand un commit touche `server/` ou `shared/`. |
 | `make server-fix` | Corrige le style du serveur (PHP-CS-Fixer). |
-| `make client-check` | Vérifie le client, avec le Flutter du poste : format (`dart format`), analyse statique (`flutter analyze --fatal-infos`), tests (`flutter test`). Lancé par le hook quand un commit touche `client/`. |
+| `make client-check` | Vérifie le client, avec le Flutter du poste : format (`dart format`), analyse statique (`flutter analyze --fatal-infos`), tests (`flutter test`). Lancé par le hook quand un commit touche `client/` ou `shared/`. |
 | `make client-fix` | Corrige le format du client (`dart format`). |
 | `make client-gen` | Génère le code drift du client (`*.g.dart`), le schéma de chaque version de la base locale (`client/drift_schemas/`) et les outils des tests de migration. Refuse un schéma modifié sans nouvelle `schemaVersion`. À lancer après toute modification d’une table ou de la base ; les fichiers produits sont commités avec leur source. |
 
