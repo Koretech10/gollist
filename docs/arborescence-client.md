@@ -17,9 +17,11 @@ client/
 │   ├── main.dart             # point d’entrée                      ≈ public/index.php
 │   ├── gollist_app.dart      # racine de l’application             ≈ Kernel.php
 │   ├── database/             # base locale drift et son provider Riverpod
+│   ├── domain/               # métier, par domaine (aujourd’hui core/ et sync/) ≈ src/Domain/
 │   └── ui/                   # écrans et widgets, par domaine      ≈ contrôleurs et templates Twig
 │
 ├── test/                     # tests, en miroir de lib/            ≈ tests/
+│   └── helpers/              # utilitaires utilisés uniquement par les tests
 │
 ├── android/                  # coquille de l’application Android (voir plus bas)
 └── web/                      # coquille de la PWA                   ≈ public/ (voir plus bas)
@@ -49,6 +51,12 @@ La comparaison avec Doctrine vaut pour l’emplacement des fichiers, pas pour le
 - Une requête observée (`watch`) renvoie un flux mis à jour à chaque changement de la base : c’est ainsi que l’interface se rafraîchit.
 
 Toute modification d’une table incrémente `schemaVersion` et ajoute une étape de migration (`docs/normes/client.md` §5). `make client-gen` garde dans `drift_schemas/` le schéma de chaque version, et refuse un schéma modifié sans nouvelle version. Les étapes de migration elles-mêmes s’écrivent dans `lib/database/`, comme les migrations Doctrine, mais entièrement à la main : aucun outil ne calcule le diff comme `make:migration` ; un test de migration vérifie que la base de chaque version a bien le schéma attendu.
+
+## Les tests sont dans `test/`
+
+`test/` reprend l’arborescence de `lib/`, mais seulement pour les fichiers de test (`*_test.dart`) : le test de `lib/domain/core/util/ulid.dart` est `test/domain/core/util/ulid_test.dart`.
+
+`test/helpers/` contient des utilitaires utilisés uniquement par les tests, jamais par l’application : des implémentations factices qui rendent un test déterministe, comme `FixedClock`, une horloge qui renvoie l’heure qu’on lui donne. Ils ne contiennent aucun test.
 
 ## `android/` et `web/` sont des coquilles
 
@@ -114,10 +122,9 @@ Tout peut être supprimé sans risque : la commande suivante le recrée. Les paq
 
 ## Organisation à venir de `lib/`
 
-Les prochains lots ajoutent, comme le décrit `docs/normes/client.md` §3 :
+`domain/` ne contient encore que du Dart pur : `core/util/` (horloge, générateur d’ULID), `sync/factory/` (fabrique des horodatages hybrides), `sync/value_object/` (horodatage hybride `Hlc`) et `sync/repository/` (interface du repository qui garde le dernier HLC de l’appareil ; son implémentation drift arrive au lot 3). Les prochains lots y ajoutent les commandes, les handlers, les exceptions et les autres règles pures de chaque domaine, puis, comme le décrit `docs/normes/client.md` §3 :
 
 | Dossier | Contenu | Équivalent serveur |
 |---|---|---|
-| `domain/<domaine>/` | Métier : commandes, handlers, exceptions, règles pures | `src/Domain/<Domaine>/` |
 | `repository/<domaine>/` | Requêtes sur la base locale | `src/Repository/<Domaine>/` |
 | `api/` | Client HTTP, abonnement Mercure | — |

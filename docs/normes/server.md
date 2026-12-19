@@ -19,6 +19,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 - Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
 - Constantes typées : `public const string ROLE_ADMIN = 'ROLE_ADMIN';`.
 - `match` plutôt que `switch`.
+- Pas de *property hooks* (`public int $foo { get => …; }`) : une valeur calculée s’obtient par une méthode (`getFoo()`).
 - Tableaux typés en PHPDoc (`list<Operation>`, `array<string, mixed>`, `array{…}`). Un *array shape* réutilisé (lot d’opérations, instantané…) est déclaré **une seule fois** en `@phpstan-type`, puis importé avec `@phpstan-import-type`.
 - Cast PHPDoc avant un retour non typé par Doctrine :
   ```php
@@ -30,7 +31,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 
 Le métier vit dans `src/Domain/<Domaine>/` (PascalCase, singulier). Les classes liées au framework restent dans les dossiers Symfony à la racine de `src/`.
 
-Domaines : `Core` (transversal et technique : santé du serveur…), `Sync` (opérations, HLC, résolution des conflits, écrasements, notifications, rattrapage, purge), `ShoppingList` (listes, catégories, articles), `Template` (modèles), `User` (comptes, invitations, jetons).
+Domaines : `Core` (transversal et technique : santé du serveur, horloge, ULID…), `Sync` (opérations, HLC, résolution des conflits, écrasements, notifications, rattrapage, purge), `ShoppingList` (listes, catégories, articles), `Template` (modèles), `User` (comptes, invitations, jetons).
 
 | Dossier du domaine | Contenu |
 |---|---|
@@ -43,7 +44,10 @@ Domaines : `Core` (transversal et technique : santé du serveur…), `Sync` (op�
 | `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
 | `ApiProcessor/` | *Processors* API Platform : écritures, qui dispatchent une commande |
 | `Exception/` | Exceptions du domaine |
-| `Resolver/`, `Clock/`… | Services purs du moteur de synchronisation (`Sync` uniquement) |
+| `Resolver/`… | Services purs du moteur de synchronisation (`Sync` uniquement) |
+| `Util/` | Utilitaires purs (horloge dans `Core`) |
+| `Factory/` | Fabriques sans mémoire d’objets-valeurs (`HlcFactory` dans `Sync`) : un état qui doit durer va en base |
+| `ValueObject/` | Objets-valeurs : immuables, sans identité, valides dès leur construction et égaux à valeurs égales (`Hlc`) |
 
 Le moteur de synchronisation garde ses règles de résolution dans des **services purs** (valeurs + HLC en entrée, décision en sortie), sans dépendance à Doctrine : ce sont eux qu’exécutent les scénarios partagés.
 
@@ -54,6 +58,8 @@ En dehors du domaine :
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
 | `src/Console/Command/<Domaine>/` | Commandes console |
+
+Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interface pour ses repositories : les tests PHP utilisent la base de test plutôt que des implémentations factices, et les services purs du moteur de synchronisation ne lisent pas la base.
 
 ## 3. Nommage
 
