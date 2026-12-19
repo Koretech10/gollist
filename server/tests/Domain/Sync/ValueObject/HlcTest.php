@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Domain\Sync\ValueObject;
+
+use App\Domain\Sync\Exception\InvalidHlcException;
+use App\Domain\Sync\ValueObject\Hlc;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+class HlcTest extends TestCase
+{
+    private const string DEVICE_ID = '01JFZ8Q3V2N6R4T7W9X0Y1Z2A3';
+
+    public function testIsWrittenOn45CharactersWithZeroPadding(): void
+    {
+        $hlc = new Hlc(milliseconds: 42, counter: 7, deviceId: self::DEVICE_ID);
+
+        self::assertSame('0000000000042-0007-'.self::DEVICE_ID, (string) $hlc);
+        self::assertSame(45, \strlen((string) $hlc));
+    }
+
+    public function testIsReadBackIdentically(): void
+    {
+        $formattedHlc = '1734567890123-0012-'.self::DEVICE_ID;
+
+        $hlc = Hlc::fromString($formattedHlc);
+
+        self::assertSame(1734567890123, $hlc->getMilliseconds());
+        self::assertSame(12, $hlc->getCounter());
+        self::assertSame(self::DEVICE_ID, $hlc->getDeviceId());
+        self::assertSame($formattedHlc, (string) $hlc);
+    }
+
+    #[DataProvider('provideMalformedHlcs')]
+    public function testRejectsAMalformedString(string $malformedHlc): void
+    {
+        $this->expectException(InvalidHlcException::class);
+
+        Hlc::fromString($malformedHlc);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideMalformedHlcs(): iterable
+    {
+        yield 'chaîne vide' => [''];
+        yield 'horodatage trop court' => ['173456789012-0000-'.self::DEVICE_ID];
+        yield 'compteur trop court' => ['1734567890123-000-'.self::DEVICE_ID];
+        yield 'appareil en minuscules' => ['1734567890123-0000-'.\strtolower(self::DEVICE_ID)];
+        yield 'appareil qui n’est pas un ULID' => ['1734567890123-0000-appareil'];
+        yield 'séparateur différent' => ['1734567890123_0000_'.self::DEVICE_ID];
+        yield 'saut de ligne final' => ['1734567890123-0000-'.self::DEVICE_ID."\n"];
+    }
+
+    #[DataProvider('provideOutOfFormatValues')]
+    public function testRejectsOutOfFormatValues(int $milliseconds, int $counter, string $deviceId): void
+    {
+        $this->expectException(InvalidHlcException::class);
+
+        new Hlc(milliseconds: $milliseconds, counter: $counter, deviceId: $deviceId);
+    }
+
+    /**
+     * @return iterable<string, array{int, int, string}>
+     */
+    public static function provideOutOfFormatValues(): iterable
+    {
+        yield 'compteur au-delà de 9999' => [0, 10000, self::DEVICE_ID];
+        yield 'compteur négatif' => [0, -1, self::DEVICE_ID];
+        yield 'horodatage négatif' => [-1, 0, self::DEVICE_ID];
+        yield 'horodatage au-delà de 13 chiffres' => [10000000000000, 0, self::DEVICE_ID];
+        yield 'appareil qui n’est pas un ULID' => [0, 0, 'appareil'];
+    }
+
+    public function testAlphabeticalOrderIsChronologicalOrder(): void
+    {
+        $chronologicalHlcs = [
+            new Hlc(milliseconds: 9, counter: 0, deviceId: self::DEVICE_ID),
+            new Hlc(milliseconds: 9, counter: 1, deviceId: self::DEVICE_ID),
+            new Hlc(milliseconds: 9, counter: 10, deviceId: self::DEVICE_ID),
+            new Hlc(milliseconds: 10, counter: 0, deviceId: self::DEVICE_ID),
+            new Hlc(milliseconds: 1734567890123, counter: 0, deviceId: self::DEVICE_ID),
+        ];
+
+        for ($index = 1; $index < \count($chronologicalHlcs); ++$index) {
+            $earlierHlc = $chronologicalHlcs[$index - 1];
+            $laterHlc = $chronologicalHlcs[$index];
+            self::assertLessThan(0, \strcmp((string) $earlierHlc, (string) $laterHlc), \sprintf('%s doit précéder %s', $earlierHlc, $laterHlc));
+            self::assertLessThan(0, $earlierHlc->compareTo($laterHlc));
+        }
+    }
+
+    public function testTwoDevicesAtTheSameInstantGiveTwoDifferentHlcs(): void
+    {
+        $firstDeviceHlc = new Hlc(milliseconds: 5, counter: 0, deviceId: '01JFZ8Q3V2N6R4T7W9X0Y1Z2A3');
+        $secondDeviceHlc = new Hlc(milliseconds: 5, counter: 0, deviceId: '01JFZ8Q3V2N6R4T7W9X0Y1Z2A4');
+
+        self::assertFalse($firstDeviceHlc->equals($secondDeviceHlc));
+        self::assertLessThan(0, $firstDeviceHlc->compareTo($secondDeviceHlc));
+    }
+
+    public function testEqualsAnHlcWithTheSameValues(): void
+    {
+        $hlc = new Hlc(milliseconds: 5, counter: 3, deviceId: self::DEVICE_ID);
+
+        self::assertTrue($hlc->equals(Hlc::fromString('0000000000005-0003-'.self::DEVICE_ID)));
+    }
+}
