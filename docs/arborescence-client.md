@@ -1,72 +1,74 @@
 # Gollist — Arborescence du client Flutter
 
-Ce document présente le dossier `client/` à un développeur Symfony : à quoi sert chaque fichier, et son équivalent côté serveur quand il en a un. Les normes de codage du client sont dans `docs/normes/client.md`, et l’organisation cible de `lib/` à son §3.
+Ce document présente le dossier `client/` à un développeur Symfony : à quoi servent ses dossiers et fichiers principaux, et leur équivalent côté serveur quand il en a un. Les normes de codage du client sont dans `docs/normes/client.md`, et l’organisation cible de `lib/` à son §3.
 
 ## Vue d’ensemble
-
-Les éléments marqués « ignoré » sont générés sur le poste et ne sont pas versionnés.
 
 ```
 client/
 ├── pubspec.yaml              # dépendances et réglages du projet  ≈ composer.json
 ├── pubspec.lock              # versions exactes installées         ≈ composer.lock
 ├── analysis_options.yaml     # règles de l’analyse statique        ≈ phpstan.neon
+├── build.yaml                # réglages de build_runner, la génération de code (aujourd’hui drift seul)
+├── drift_schemas/            # schéma de chaque version de la base locale (make client-gen)
 ├── .metadata                 # version de Flutter qui a créé le projet (géré par Flutter)
-├── CLAUDE.md                 # charge docs/normes/client.md pour l’agent qui travaille dans client/
-├── .gitignore
-├── .dart_tool/               # index des paquets et caches des outils · ignoré
-├── build/                    # fichiers compilés, dont l’APK        ≈ var/cache/ · ignoré
-├── gollist.iml, .idea/       # projet Android Studio ou IntelliJ (créés par flutter create) · ignoré
 │
 ├── lib/                      # le code de l’application            ≈ src/
 │   ├── main.dart             # point d’entrée                      ≈ public/index.php
 │   ├── gollist_app.dart      # racine de l’application             ≈ Kernel.php
-│   └── ui/core/
-│       ├── gollist_theme.dart  # couleurs des thèmes clair et sombre
-│       └── home_screen.dart    # écran d’accueil
+│   ├── database/             # base locale drift et son provider Riverpod
+│   └── ui/                   # écrans et widgets, par domaine      ≈ contrôleurs et templates Twig
 │
 ├── test/                     # tests, en miroir de lib/            ≈ tests/
-│   └── gollist_app_test.dart
 │
-├── android/                  # projet Android natif qui embarque l’application
-│   ├── settings.gradle.kts, build.gradle.kts, gradle.properties
-│   ├── gradle/wrapper/       # version de Gradle, l’outil de build d’Android
-│   ├── gradlew, gradlew.bat, gradle/wrapper/gradle-wrapper.jar  # lanceur de Gradle, recréé par Flutter · ignoré
-│   ├── local.properties      # chemins du SDK Android et de Flutter sur le poste · ignoré
-│   ├── gollist_android.iml   # module Android Studio · ignoré
-│   ├── .gradle/, .kotlin/    # caches de Gradle et de Kotlin · ignoré
-│   └── app/
-│       ├── build.gradle.kts  # identifiant fr.koretech.gollist, minSdk 29, version
-│       └── src/
-│           ├── main/
-│           │   ├── AndroidManifest.xml       # nom affiché, permissions, écran de lancement
-│           │   ├── kotlin/…/MainActivity.kt  # la seule « page » Android : elle affiche Flutter
-│           │   ├── java/…/GeneratedPluginRegistrant.java  # branchement des plugins, généré · ignoré
-│           │   └── res/                      # icônes et écran de démarrage, avant que Flutter s’affiche
-│           ├── debug/AndroidManifest.xml     # ajouts en debug (accès réseau pour le rechargement à chaud)
-│           └── profile/AndroidManifest.xml   # idem, pour le mode de mesure des performances
-│
-└── web/                      # coquille de la PWA                   ≈ public/
-    ├── index.html            # page qui charge l’application compilée
-    ├── manifest.json         # nom, couleurs et icônes de la PWA installée
-    ├── favicon.png
-    └── icons/                # icônes de la PWA
+├── android/                  # coquille de l’application Android (voir plus bas)
+└── web/                      # coquille de la PWA                   ≈ public/ (voir plus bas)
 ```
 
 ## Le code de l’application est dans `lib/`
 
 Flutter dessine lui-même chaque pixel de l’écran, avec le même code Dart sur Android et dans le navigateur. Dans `lib/`, tout est un *widget* : un écran, un titre, un texte, ou l’application entière.
 
-`main.dart` lance `GollistApp`. Ce widget choisit le thème, clair ou sombre selon le réglage de l’appareil, puis affiche `HomeScreen`.
+`main.dart` lance `GollistApp` dans un `ProviderScope`. Ce widget choisit le thème, clair ou sombre selon le réglage de l’appareil, puis affiche `HomeScreen`.
 
 Le paquet s’appelle `gollist` : le code de `lib/` s’importe par `package:gollist/…`, comme l’espace de noms `App\` d’un projet Symfony.
+
+## Injection par Riverpod
+
+Riverpod joue le rôle du conteneur de services de Symfony. Un *provider* est une variable globale qui décrit comment construire un service, comme une définition de service : `gollistDatabaseProvider` ouvre la base locale et la ferme quand l’application s’arrête. Le `ProviderScope` de `main.dart` est le conteneur qui garde les instances ; un écran les obtient par `ref.watch(…)` ou `ref.read(…)`. Un test peut remplacer un provider par une implémentation factice (`overrideWithValue`), comme on remplace un service dans `services_test.yaml`.
+
+## La base locale drift
+
+`GollistDatabase` décrit la base SQLite de l’appareil, comme l’ensemble des entités Doctrine. Elle liste les tables, écrites à la main dans `domain/<domaine>/entity/` comme le mapping d’une entité ; `make client-gen` en génère le code d’accès (classes de lignes, requêtes typées). Le fichier de la base n’est ouvert qu’à la première requête.
+
+La comparaison avec Doctrine vaut pour l’emplacement des fichiers, pas pour le fonctionnement : drift n’est pas un ORM, il ressemble plutôt à DBAL et à son QueryBuilder, avec des classes de lignes générées.
+
+- Une ligne lue est un objet immuable, que rien ne suit : pas d’EntityManager, pas d’*identity map*.
+- Chaque écriture est une requête explicite (`insert`, `update`, `delete`), regroupée au besoin dans une transaction : pas de `flush()` qui calcule les changements.
+- Pas de relations chargées à la demande : les jointures s’écrivent dans la requête.
+- Une requête observée (`watch`) renvoie un flux mis à jour à chaque changement de la base : c’est ainsi que l’interface se rafraîchit.
+
+Toute modification d’une table incrémente `schemaVersion` et ajoute une étape de migration (`docs/normes/client.md` §5). `make client-gen` garde dans `drift_schemas/` le schéma de chaque version, et refuse un schéma modifié sans nouvelle version. Les étapes de migration elles-mêmes s’écrivent dans `lib/database/`, comme les migrations Doctrine, mais entièrement à la main : aucun outil ne calcule le diff comme `make:migration` ; un test de migration vérifie que la base de chaque version a bien le schéma attendu.
 
 ## `android/` et `web/` sont des coquilles
 
 Ce sont les projets natifs que `flutter create` génère pour chaque plateforme. On n’y touche que pour des réglages de plateforme (version minimale d’Android, nom affiché, langue de la page web).
 
-- **`android/`** est un vrai projet Android. Gradle le compile en APK, qui contient le moteur Flutter et le code de `lib/`. Il ne compte qu’une activité, `MainActivity.kt` : une fenêtre vide dans laquelle Flutter dessine.
-- **`web/`** contient la page HTML et le manifeste de la PWA. `flutter build web` y ajoute le code compilé.
+### Le projet Android (`android/`)
+
+C’est un vrai projet Android. Gradle, l’outil de build d’Android, le compile en APK, qui contient le moteur Flutter et le code de `lib/`. Il ne compte qu’une activité, `MainActivity.kt` : une fenêtre vide dans laquelle Flutter dessine.
+
+Les fichiers à connaître :
+
+- `app/build.gradle.kts` : identifiant `fr.koretech.gollist`, `minSdk` 29, version de l’application ;
+- `app/src/main/AndroidManifest.xml` : nom affiché, permissions, écran de lancement ;
+- `app/src/main/res/` : icônes et écran de démarrage, affichés avant que Flutter dessine ;
+- `app/src/debug/` et `app/src/profile/` : ajouts propres aux builds de debug (accès réseau pour le rechargement à chaud) et de mesure des performances ;
+- `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties` et `gradle/wrapper/` : réglages de Gradle et sa version.
+
+### La coquille de la PWA (`web/`)
+
+`index.html` charge l’application compilée, et `manifest.json` donne le nom, les couleurs et les icônes (`icons/`, `favicon.png`) de la PWA installée. `flutter build web` y ajoute le code compilé.
 
 ## `pubspec.yaml` joue le rôle de `composer.json`
 
@@ -88,6 +90,7 @@ Depuis la racine du dépôt :
 |---|---|---|
 | `make client-check` | Format, analyse statique, tests | `make server-check` |
 | `make client-fix` | Corrige le format | `make server-fix` |
+| `make client-gen` | Génère le code drift et les schémas de la base locale | — |
 
 Depuis `client/` :
 
@@ -100,7 +103,7 @@ Depuis `client/` :
 
 ## Ce que Git ignore
 
-Comme `var/` et `vendor/` côté Symfony, les éléments marqués « ignoré » se recréent seuls et ne sont pas versionnés (`client/.gitignore` et `client/android/.gitignore`) :
+Comme `var/` et `vendor/` côté Symfony, les éléments suivants se recréent seuls et ne sont pas versionnés (`client/.gitignore` et `client/android/.gitignore`) :
 
 - `.dart_tool/`, `android/local.properties` et `GeneratedPluginRegistrant.java` : à chaque `flutter pub get`, que lancent aussi `flutter run`, `flutter test` et `flutter analyze` ;
 - `build/`, `android/.gradle/` et `android/.kotlin/` : à chaque compilation ;
@@ -116,7 +119,5 @@ Les prochains lots ajoutent, comme le décrit `docs/normes/client.md` §3 :
 | Dossier | Contenu | Équivalent serveur |
 |---|---|---|
 | `domain/<domaine>/` | Métier : commandes, handlers, exceptions, règles pures | `src/Domain/<Domaine>/` |
-| `database/` | Base locale drift : tables, migrations du schéma local | Entités et migrations Doctrine |
 | `repository/<domaine>/` | Requêtes sur la base locale | `src/Repository/<Domaine>/` |
 | `api/` | Client HTTP, abonnement Mercure | — |
-| `ui/<domaine>/` | Écrans et widgets | Contrôleurs et templates |

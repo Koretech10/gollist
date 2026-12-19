@@ -88,6 +88,7 @@ Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dan
 | `make server-fix` | Corrige le style du serveur (PHP-CS-Fixer). |
 | `make client-check` | Vérifie le client, avec le Flutter du poste : format (`dart format`), analyse statique (`flutter analyze --fatal-infos`), tests (`flutter test`). Lancé par le hook quand un commit touche `client/`. |
 | `make client-fix` | Corrige le format du client (`dart format`). |
+| `make client-gen` | Génère le code drift du client (`*.g.dart`), le schéma de chaque version de la base locale (`client/drift_schemas/`) et les outils des tests de migration. Refuse un schéma modifié sans nouvelle `schemaVersion`. À lancer après toute modification d’une table ou de la base ; les fichiers produits sont commités avec leur source. |
 
 ---
 
