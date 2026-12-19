@@ -8,9 +8,9 @@ services:
     php:
         restart: unless-stopped
         env_file:
-            - path: ../server/.env
-            - path: ../server/.env.local
-              required: false
+            -   path: ../server/.env
+            -   path: ../server/.env.local
+                required: false
         depends_on:
             database:
                 condition: service_healthy
@@ -18,26 +18,26 @@ services:
             - caddy_data:/data
             - caddy_config:/config
         ports:
-            - name: http
-              target: 80
-              published: 80
-              protocol: tcp
-            - name: https
-              target: 443
-              published: 443
-              protocol: tcp
-            - name: http3
-              target: 443
-              published: 443
-              protocol: udp
+            -   name: http
+                target: 80
+                published: 80
+                protocol: tcp
+            -   name: https
+                target: 443
+                published: 443
+                protocol: tcp
+            -   name: http3
+                target: 443
+                published: 443
+                protocol: udp
 
     database:
         image: postgres:18-alpine
         restart: unless-stopped
         env_file:
-            - path: ../server/.env
-            - path: ../server/.env.local
-              required: false
+            -   path: ../server/.env
+            -   path: ../server/.env.local
+                required: false
         healthcheck:
             test: ["CMD-SHELL", "pg_isready --dbname=\"$$POSTGRES_DB\" --username=\"$$POSTGRES_USER\""]
             timeout: 5s

@@ -11,10 +11,8 @@ environment:
 
 dependencies:
     drift: ^2.36.0
-    drift_flutter: ^0.3.1
-    flutter:
-        sdk: flutter
-    flutter_riverpod: ^3.5.0
+    drift_flutter: ^0.3.1flutter:
+        sdk: flutterflutter_riverpod: ^3.5.0
     material_ui: ^1.1.0
 
 dev_dependencies:

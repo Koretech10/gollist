@@ -163,11 +163,11 @@ La documentation d’Android demande aussi d’installer des bibliothèques 32 b
 1. Téléchargez l’archive Linux (`android-studio-…-linux.tar.gz`) depuis [developer.android.com/studio](https://developer.android.com/studio).
 2. Décompressez-la dans votre dossier personnel. Android Studio peut ainsi se mettre à jour lui-même, sans `sudo` :
 
-   ```bash
-   tar -xzf ~/Téléchargements/android-studio-*-linux.tar.gz -C ~
-   ```
+    ```bash
+    tar -xzf ~/Téléchargements/android-studio-*-linux.tar.gz -C ~
+    ```
 
-   Adaptez `~/Téléchargements` si votre navigateur enregistre ailleurs (`~/Downloads` sur un système en anglais). L’archive crée le dossier `~/android-studio`.
+    Adaptez `~/Téléchargements` si votre navigateur enregistre ailleurs (`~/Downloads` sur un système en anglais). L’archive crée le dossier `~/android-studio`.
 
 ### 3.2 Premier lancement
 
@@ -195,12 +195,12 @@ Dans Android Studio : écran d’accueil, **More Actions > SDK Manager** (ou, de
 
 1. Onglet **SDK Platforms** : cochez la plateforme la plus récente (API 36 ou plus).
 2. Onglet **SDK Tools**, cochez :
-   - **Android SDK Build-Tools** ;
-   - **Android SDK Command-line Tools (latest)** ;
-   - **Android Emulator** ;
-   - **Android SDK Platform-Tools** ;
-   - **CMake** ;
-   - **NDK (Side by side)**.
+    - **Android SDK Build-Tools** ;
+    - **Android SDK Command-line Tools (latest)** ;
+    - **Android Emulator** ;
+    - **Android SDK Platform-Tools** ;
+    - **CMake** ;
+    - **NDK (Side by side)**.
 3. Cliquez sur **Apply** et acceptez les licences.
 
 ### 4.2 Variables d’environnement
@@ -239,12 +239,12 @@ Documentation officielle : [installer Flutter manuellement](https://docs.flutter
 1. Sur la page [installer Flutter manuellement](https://docs.flutter.dev/install/manual), téléchargez l’archive de la dernière version stable pour Linux (`flutter_linux_…-stable.tar.xz`).
 2. Décompressez-la dans `~/flutter-sdk`. L’archive contient un dossier `flutter/` : `--strip-components=1` place directement son contenu dans `~/flutter-sdk`.
 
-   ```bash
-   mkdir -p ~/flutter-sdk
-   tar -xf ~/Téléchargements/flutter_linux_*-stable.tar.xz -C ~/flutter-sdk --strip-components=1
-   ```
+    ```bash
+    mkdir -p ~/flutter-sdk
+    tar -xf ~/Téléchargements/flutter_linux_*-stable.tar.xz -C ~/flutter-sdk --strip-components=1
+    ```
 
-   Adaptez `~/Téléchargements` si votre navigateur enregistre ailleurs (`~/Downloads` sur un système en anglais).
+    Adaptez `~/Téléchargements` si votre navigateur enregistre ailleurs (`~/Downloads` sur un système en anglais).
 
 Ajoutez-le au `PATH` :
 
