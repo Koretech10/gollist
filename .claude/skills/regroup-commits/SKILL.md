@@ -48,11 +48,11 @@ Donner le corps de chaque message réécrit quand il réunit plusieurs commits. 
   - fichier dans un état intermédiaire : `git checkout <commit-source> -- <chemin>`, depuis l’ancien commit qui a cet état ;
   - une partie seulement des changements d’un fichier : `git diff <avant> <après> -- <chemin> | git apply --index`, ou une réécriture ciblée, vérifiée par `git diff --cached` ;
   - dernier commit : `git checkout backup/<branche> -- .` puis `git add -A`, pour reprendre aussi les suppressions.
-- Commiter sans `--no-verify` : le hook vérifie chaque commit. S’il échoue, revoir le découpage plutôt que contourner le hook.
+- Commiter sans `--no-verify` : le hook pre-commit vérifie le format et l’analyse statique de chaque commit. Lancer aussi `make check` sur chaque commit reconstruit qui touche `server/`, `client/` ou `shared/`, car le hook ne joue pas les tests et chaque commit doit les passer seul (CLAUDE.md §4.1). En cas d’échec, revoir le découpage plutôt que contourner une vérification.
 
 ## 4. Vérifier et rendre compte
 
 - `git diff --quiet backup/<branche> HEAD` : l’état final doit être identique à la sauvegarde. Sinon, le dire et repartir de la sauvegarde.
 - Afficher `git log --oneline <base>..HEAD`.
-- Dire ce que reprend chaque commit, que le hook est passé sur chacun, et que la sauvegarde sera supprimée une fois la PR fusionnée (CLAUDE.md §4.4).
+- Dire ce que reprend chaque commit, quelles vérifications sont passées sur chacun (hook pre-commit, `make check`), et que la sauvegarde sera supprimée une fois la PR fusionnée (CLAUDE.md §4.4).
 - Ne pas pousser : un push demande son propre accord.
