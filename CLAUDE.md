@@ -38,7 +38,7 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ├── Makefile                     # commandes de développement courantes (`make help`)
 ├── .editorconfig                # formatage des fichiers (voir docs/normes/commun.md §1.5)
 ├── .editorconfig-checker.json   # fichiers exclus de `make editorconfig-check`
-├── .githooks/pre-commit         # vérifications avant commit (voir §3)
+├── .githooks/                   # vérifications avant commit (pre-commit) et avant push (pre-push), voir §3
 ├── .claude/skills/              # skills de Claude Code propres au dépôt (`regroup-commits`, voir §4.4)
 ├── scripts/
 │   └── doctor.sh                # diagnostic du poste de développement (`make doctor`)
@@ -76,9 +76,12 @@ Les configurations des outils de vérification (*checkers*, *linters* et tests) 
 
 ## 3. Commandes et vérifications avant commit
 
-Les commandes récurrentes sont regroupées dans un `Makefile` racine (`make help` les liste) : toujours passer par lui plutôt que de retaper les commandes. Un hook pre-commit (`.githooks/pre-commit`) lance les vérifications du côté touché par le commit, y compris pour les commits manuels ; un commit qui touche `shared/` vérifie les deux côtés.
+Les commandes récurrentes sont regroupées dans un `Makefile` racine (`make help` les liste) : toujours passer par lui plutôt que de retaper les commandes. Deux hooks (`.githooks/`) vérifient le travail, y compris les commits et les push manuels :
 
-Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dans la PR où elle fonctionne (voir `docs/plan-de-developpement.md`, lot 0).
+- **pre-commit**, à chaque commit : les linters seulement, rapides. Le format de tous les fichiers, puis le style et l’analyse statique du côté touché par le commit (`make server-lint`, `make client-lint`).
+- **pre-push**, avant chaque push : `make check`, tout le dépôt, tests et scénarios partagés compris.
+
+Une commande n’est ajoutée au `Makefile`, aux hooks et à ce paragraphe que dans la PR où elle fonctionne (voir `docs/plan-de-developpement.md`, lot 0).
 
 | Commande | Rôle |
 |---|---|
@@ -86,12 +89,14 @@ Une commande n’est ajoutée au `Makefile`, au hook et à ce paragraphe que dan
 | `make doctor` | Vérifie le poste de développement : outils, versions et réglages, avec pour chaque manque la commande à lancer ou la section de `docs/installation-poste-dev.md` à suivre. Lançable sans `make` : `bash scripts/doctor.sh`. |
 | `make up` | Installe les dépendances PHP si `composer.json` ou `composer.lock` a changé (Composer tourne dans un conteneur jetable, avec l’utilisateur du poste), puis construit et démarre les conteneurs (`php`, `database`) et attend qu’ils soient prêts. Le serveur répond sur `https://localhost`. Le conteneur `php` n’installe jamais rien lui-même. |
 | `make down` | Arrête les conteneurs. Les données de la base sont conservées. |
-| `make editorconfig-check` | Vérifie que tous les fichiers du dépôt respectent `.editorconfig` (indentation, fins de ligne, encodage, saut de ligne final, espaces en fin de ligne), avec editorconfig-checker dans un conteneur jetable. Les fichiers dont un outil impose le format (`pubspec.lock`, `LICENSE`, coquilles `android/` et `web/`…) sont exclus dans `.editorconfig-checker.json`. Lancé par le hook à chaque commit. |
-| `make check` | Vérifie tout le dépôt : `make editorconfig-check`, `make server-check` puis `make client-check`. Les scénarios partagés (`shared/scenarios/`) sont joués des deux côtés. |
-| `make hooks` | Active le hook pre-commit du dépôt (`git config core.hooksPath .githooks`). À lancer une fois après le clonage. |
-| `make server-check` | Vérifie le serveur, dans un conteneur jetable : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max), tests (PHPUnit, sur la base de test créée au besoin). Lancé par le hook quand un commit touche `server/` ou `shared/`. |
+| `make editorconfig-check` | Vérifie que tous les fichiers du dépôt respectent `.editorconfig` (indentation, fins de ligne, encodage, saut de ligne final, espaces en fin de ligne), avec editorconfig-checker dans un conteneur jetable. Les fichiers dont un outil impose le format (`pubspec.lock`, `LICENSE`, coquilles `android/` et `web/`…) sont exclus dans `.editorconfig-checker.json`. Lancé par le hook pre-commit à chaque commit. |
+| `make check` | Vérifie tout le dépôt : `make editorconfig-check`, `make server-check` puis `make client-check`. Les scénarios partagés (`shared/scenarios/`) sont joués des deux côtés. Lancé par le hook pre-push avant chaque push. |
+| `make hooks` | Active les hooks pre-commit et pre-push du dépôt (`git config core.hooksPath .githooks`). À lancer une fois après le clonage. |
+| `make server-lint` | Vérifie le serveur sans les tests, dans un conteneur jetable et sans la base : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max). Lancé par le hook pre-commit quand un commit touche `server/`. |
+| `make server-check` | Vérifie le serveur, dans un conteneur jetable : `make server-lint`, puis tests (PHPUnit, sur la base de test créée au besoin). |
 | `make server-fix` | Corrige le style du serveur (PHP-CS-Fixer). |
-| `make client-check` | Vérifie le client, avec le Flutter du poste : format (`dart format`), analyse statique (`flutter analyze --fatal-infos`), tests (`flutter test`). Lancé par le hook quand un commit touche `client/` ou `shared/`. |
+| `make client-lint` | Vérifie le client sans les tests, avec le Flutter du poste : format (`dart format`), analyse statique (`flutter analyze --fatal-infos`). Lancé par le hook pre-commit quand un commit touche `client/`. |
+| `make client-check` | Vérifie le client : `make client-lint`, puis tests (`flutter test`). |
 | `make client-fix` | Corrige le format du client (`dart format`). |
 | `make client-gen` | Génère le code drift du client (`*.g.dart`), le schéma de chaque version de la base locale (`client/drift_schemas/`) et les outils des tests de migration. Refuse un schéma modifié sans nouvelle `schemaVersion`. À lancer après toute modification d’une table ou de la base ; les fichiers produits sont commités avec leur source. |
 
@@ -108,7 +113,7 @@ Le code est généré à 99 % par l’IA et relu par un humain : chaque commit d
 - Commiter tôt et souvent, par petits pas qui passent chacun les vérifications, plutôt qu’un gros commit en fin de travail.
 - Changement de comportement d’un côté, refactorisation ou reformatage de l’autre : **jamais dans le même commit**.
 - Aucune modification « au passage » du code voisin. Un problème repéré hors du périmètre est **signalé**, pas corrigé.
-- Le code compile, l’analyse statique passe et les tests réussissent **à chaque commit**, pas seulement en fin de série.
+- Le code compile, l’analyse statique passe et les tests réussissent **à chaque commit**, pas seulement en fin de série. Le hook pre-commit ne vérifie que le format et l’analyse statique ; les tests se jouent avec `make check` quand un commit en dépend, et le hook pre-push les joue sur toute la branche.
 - Les fichiers générés (`*.g.dart`, etc.) sont commités dans le même commit que la source qui les produit.
 - Toute modification de l’interprétation des lignes ou de la fusion d’articles arrive **avec les cas de test qui la couvrent**, dans le même commit. Un commit qui fait baisser la couverture de la grammaire ou de la normalisation est refusé.
 - Toute modification d’un comportement visible par l’utilisateur **met à jour l’aide intégrée** (`client/assets/help/`) dans le même commit. Cette règle s’applique à partir du lot 8 du plan, qui crée l’aide ; avant, l’aide n’existe pas et n’est pas mise à jour.
@@ -162,7 +167,7 @@ Refs: F08
 - **Regroupement avant le premier push** : avant de demander l’accord pour pousser une branche, relire ses commits non poussés. S’ils contiennent des allers-retours (un commit qui en défait ou en corrige un autre de la même branche, un fichier déplacé deux fois, une règle réécrite), proposer un regroupement, puis ne l’appliquer qu’après l’accord de l’utilisateur, avec le skill `regroup-commits` (`.claude/skills/regroup-commits/SKILL.md`). Un commit déjà poussé n’est jamais regroupé.
 - **Jamais de `git push` automatique** : avant chaque push, demander explicitement l’accord de l’utilisateur, en nommant la branche et le dépôt distant, et attendre sa réponse. Un accord vaut pour un seul push ; un accord donné pour commiter, ou une demande de PR, n’autorise pas un push.
 - Ne jamais réécrire un historique déjà poussé.
-- Ne jamais contourner le hook pre-commit (`--no-verify`).
+- Ne jamais contourner les hooks pre-commit et pre-push (`--no-verify`).
 
 ---
 
