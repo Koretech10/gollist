@@ -1,0 +1,15 @@
+#!/bin/sh
+# Vérifications avant push (CLAUDE.md §3) : tout le dépôt, tests compris,
+# sur le dossier de travail. Les linters ont déjà tourné à chaque commit ;
+# les tests, plus longs, ne sont joués qu'ici. Activé par « make hooks ».
+
+set -e
+
+# Dans un worktree, Git transmet au hook GIT_DIR, qui désigne le dépôt de
+# Gollist. Flutter lit sa propre version avec Git dans son SDK : avec cette
+# variable, il interrogerait Gollist, se croirait en version 0.0.0-unknown
+# et refuserait le pubspec.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+
+echo 'Avant le push : make check'
+make --no-print-directory check

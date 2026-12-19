@@ -1,7 +1,8 @@
 #!/bin/sh
-# Vérifications avant commit (CLAUDE.md §3) : le format de tous les
-# fichiers, puis seul le côté touché par le commit. Activé par
-# « make hooks ».
+# Vérifications avant commit (CLAUDE.md §3) : les linters seulement, rapides.
+# Le format de tous les fichiers, puis le style et l'analyse statique du
+# seul côté touché par le commit. Les tests sont joués avant le push
+# (pre-push). Activé par « make hooks ».
 #
 # Les vérifications portent sur les fichiers du dossier de travail, y compris
 # les modifications pas encore indexées.
@@ -12,17 +13,23 @@ set -e
 # chemin, pour qu'un déplacement hors de server/ ou de client/ soit vérifié.
 staged_files="$(git diff --cached --name-only --no-renames)"
 
+# Dans un worktree, Git transmet au hook GIT_DIR (et GIT_INDEX_FILE pour un
+# commit), qui désignent le dépôt de Gollist. Flutter lit sa propre version
+# avec Git dans son SDK : avec ces variables, il interrogerait Gollist,
+# se croirait en version 0.0.0-unknown et refuserait le pubspec.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+
 echo 'Format des fichiers : make editorconfig-check'
 make --no-print-directory editorconfig-check
 
-# shared/ contient les scénarios joués des deux côtés : un commit qui le
-# touche vérifie le serveur et le client.
-if printf '%s\n' "$staged_files" | grep -q '^\(server\|shared\)/'; then
-    echo 'Commit touchant server/ ou shared/ : make server-check'
-    make --no-print-directory server-check
+# shared/ ne contient que des scénarios JSON, sans code à analyser : il ne
+# déclenche les vérifications des deux côtés qu'au push, avec les tests.
+if printf '%s\n' "$staged_files" | grep -q '^server/'; then
+    echo 'Commit touchant server/ : make server-lint'
+    make --no-print-directory server-lint
 fi
 
-if printf '%s\n' "$staged_files" | grep -q '^\(client\|shared\)/'; then
-    echo 'Commit touchant client/ ou shared/ : make client-check'
-    make --no-print-directory client-check
+if printf '%s\n' "$staged_files" | grep -q '^client/'; then
+    echo 'Commit touchant client/ : make client-lint'
+    make --no-print-directory client-lint
 fi

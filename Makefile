@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor hooks editorconfig-check check up down server-check server-fix client-check client-fix client-gen
+.PHONY: help doctor hooks editorconfig-check check up down server-lint server-check server-fix client-lint client-check client-fix client-gen
 
 help: ## Liste les commandes disponibles
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -10,9 +10,9 @@ help: ## Liste les commandes disponibles
 doctor: ## Vérifie le poste de développement (outils, versions, réglages)
 	@bash scripts/doctor.sh
 
-hooks: ## Active le hook pre-commit du dépôt (.githooks/)
+hooks: ## Active les hooks pre-commit et pre-push du dépôt (.githooks/)
 	@git config core.hooksPath .githooks
-	@echo 'Hook pre-commit activé.'
+	@echo 'Hooks pre-commit et pre-push activés.'
 
 # Format de tous les fichiers du dépôt (.editorconfig), vérifié dans un
 # conteneur jetable. Exclusions : .editorconfig-checker.json.
@@ -41,11 +41,13 @@ DOCKER_COMPOSE = docker compose --file ops/compose.yaml --file ops/compose.overr
 PHP_RUN = $(DOCKER_COMPOSE) run --rm --user "$$(id -u):$$(id -g)" --env HOME=/tmp
 COMPOSER = $(PHP_RUN) --no-deps php composer
 
-# Style, analyse statique (sur le conteneur de dev compilé), puis tests sur
-# la base de test, créée au besoin.
-SERVER_CHECKS = vendor/bin/php-cs-fixer check --config=config/checkers/php-cs-fixer.php --diff \
+# Style, puis analyse statique (sur le conteneur de dev compilé).
+SERVER_LINTERS = vendor/bin/php-cs-fixer check --config=config/checkers/php-cs-fixer.php --diff \
 	&& bin/console cache:warmup --quiet \
-	&& vendor/bin/phpstan analyse --configuration=config/checkers/phpstan.neon --no-progress --memory-limit=512M \
+	&& vendor/bin/phpstan analyse --configuration=config/checkers/phpstan.neon --no-progress --memory-limit=512M
+
+# Les linters, puis les tests sur la base de test, créée au besoin.
+SERVER_CHECKS = $(SERVER_LINTERS) \
 	&& bin/console doctrine:database:create --env=test --if-not-exists --quiet \
 	&& vendor/bin/phpunit --configuration=config/checkers/phpunit.xml
 
@@ -61,6 +63,10 @@ server/vendor/autoload.php: server/composer.json server/composer.lock
 down: ## Arrête les conteneurs (les données de la base sont conservées)
 	@$(DOCKER_COMPOSE) down
 
+# Sans la base : les linters n’en ont pas besoin.
+server-lint: server/vendor/autoload.php ## Vérifie le style et l’analyse statique du serveur, sans les tests
+	@$(PHP_RUN) --no-deps php sh -c '$(SERVER_LINTERS)'
+
 server-check: server/vendor/autoload.php ## Vérifie le serveur : style, PHPStan, tests
 	@$(PHP_RUN) php sh -c '$(SERVER_CHECKS)'
 
@@ -68,11 +74,13 @@ server-fix: server/vendor/autoload.php ## Corrige le style du serveur (PHP-CS-Fi
 	@$(PHP_RUN) --no-deps php vendor/bin/php-cs-fixer fix --config=config/checkers/php-cs-fixer.php
 
 # Flutter tourne sur le poste (voir docs/installation-poste-dev.md).
-# Format, analyse statique sans aucune information tolérée, puis tests.
-client-check: ## Vérifie le client : format, analyse statique, tests
+# Format, puis analyse statique sans aucune information tolérée.
+client-lint: ## Vérifie le format et l’analyse statique du client, sans les tests
 	@cd client && dart format --output=none --set-exit-if-changed . \
-		&& flutter analyze --fatal-infos \
-		&& flutter test
+		&& flutter analyze --fatal-infos
+
+client-check: client-lint ## Vérifie le client : format, analyse statique, tests
+	@cd client && flutter test
 
 client-fix: ## Corrige le format du client (dart format)
 	@cd client && dart format .
