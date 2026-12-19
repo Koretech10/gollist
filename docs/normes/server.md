@@ -14,6 +14,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 - PHPStan **niveau max** + `strict-rules` + `phpstan-doctrine` + `phpstan-symfony` + `deprecation-rules`. Toute nouvelle erreur est corrigée, pas ignorée ni ajoutée à une baseline.
 - **Comparaisons Yoda** : `null === $value`, `false === $isChecked`.
 - Fonctions natives préfixées d’un antislash : `\sprintf()`, `\array_map()`, `\str_starts_with()`.
+- Chaînes composées par `\sprintf()`, jamais par concaténation avec `.` : `\sprintf('%s-%s', $prefix, $deviceId)`, pas `$prefix.'-'.$deviceId`.
 - Virgule finale sur toutes les listes multi-lignes (arguments, paramètres, tableaux).
 - Promotion de propriétés dans les constructeurs ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
 - Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
