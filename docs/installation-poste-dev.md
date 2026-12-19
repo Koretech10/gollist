@@ -28,6 +28,7 @@ Sommaire :
 10. [Activer le débogage USB sur un téléphone](#10-activer-le-débogage-usb-sur-un-téléphone)
 11. [Vérification finale](#11-vérification-finale)
 12. [Démarrer le serveur](#12-démarrer-le-serveur)
+13. [Ouvrir le dépôt dans les éditeurs](#13-ouvrir-le-dépôt-dans-les-éditeurs)
 
 ---
 
@@ -500,3 +501,37 @@ Enfin, activez le hook du dépôt, qui vérifie chaque commit avant de l’enreg
 ```bash
 make hooks
 ```
+
+---
+
+## 13. Ouvrir le dépôt dans les éditeurs
+
+Deux éditeurs basés sur IntelliJ se partagent le dépôt : **Android Studio** pour le client Flutter et le reste du dépôt (`docs/`, `ops/`, `Makefile`…), **PhpStorm** pour le serveur Symfony. Chacun ouvre **son propre dossier** : deux éditeurs ouverts sur le même dossier écriraient dans le même `.idea/` et se disputeraient sa configuration. Les deux `.idea/` sont ignorés par Git.
+
+| Éditeur | Dossier à ouvrir | Pourquoi |
+|---|---|---|
+| Android Studio | la racine du dépôt | Tout le dépôt sauf le PHP : client, documentation, exploitation |
+| PhpStorm | `server/` | Racine du projet Symfony : `composer.json`, `bin/console` et la configuration de PHPUnit y sont trouvés sans réglage |
+
+### 13.1 Android Studio : plugins Flutter et Dart
+
+Sans eux, Android Studio ne reconnaît pas le code Dart et affiche « Dart SDK is not configured ».
+
+1. **Settings > Plugins > Marketplace** : installez **Flutter**, qui installe aussi **Dart**, puis redémarrez Android Studio.
+2. **Settings > Languages & Frameworks > Flutter** : *Flutter SDK path* = `~/flutter-sdk` (en entier, `/home/<vous>/flutter-sdk`).
+
+### 13.2 Android Studio : ouvrir la racine du dépôt
+
+1. **File > Open**, puis le dossier du dépôt.
+2. **Settings > Languages & Frameworks > Dart** : cochez *Enable Dart support for the project*, indiquez le SDK `~/flutter-sdk/bin/cache/dart-sdk` (en entier), et cochez le module du projet dans la liste. L’analyse trouve seule `client/pubspec.yaml`.
+3. Pour lancer l’application depuis l’éditeur : **Run > Edit Configurations > + > Flutter**, avec *Dart entrypoint* = `client/lib/main.dart`. En ligne de commande, `flutter run` se lance depuis `client/`.
+
+Le dossier `client/.idea/`, créé par `flutter create`, ne sert que si l’on ouvre `client/` seul.
+
+### 13.3 PhpStorm : ouvrir `server/`
+
+PhpStorm est conseillé mais pas obligatoire : il est payant, et les vérifications du serveur passent par `make`, sans éditeur. Il s’installe depuis [jetbrains.com/phpstorm](https://www.jetbrains.com/phpstorm/download/), ou avec JetBrains Toolbox.
+
+**File > Open**, puis le dossier `server/` du dépôt. PhpStorm y écrit sa configuration dans `server/.idea/`.
+
+Les outils PHP tournent dans les conteneurs : pour vérifier le serveur, passez par `make server-check` et `make server-fix`, depuis la racine du dépôt.
