@@ -29,6 +29,35 @@ class JsonScenarioTest extends TestCase
         JsonScenario::fromJson('[]', 'scénario');
     }
 
+    public function testReadsScalarValues(): void
+    {
+        $scenario = JsonScenario::fromJson('{"label": "lait", "isChecked": true, "count": 2, "weight": 1.5, "checkedBy": null}', 'scénario');
+
+        self::assertSame('lait', $scenario->getNullableScalar('label'));
+        self::assertTrue($scenario->getNullableScalar('isChecked'));
+        self::assertSame(2, $scenario->getNullableScalar('count'));
+        self::assertSame(1.5, $scenario->getNullableScalar('weight'));
+        self::assertNull($scenario->getNullableScalar('checkedBy'));
+    }
+
+    #[DataProvider('provideNonScalarValues')]
+    public function testRejectsANonScalarValue(string $scenarioJson): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+
+        JsonScenario::fromJson($scenarioJson, 'scénario')->getNullableScalar('value');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideNonScalarValues(): iterable
+    {
+        yield 'clé manquante' => ['{}'];
+        yield 'objet' => ['{"value": {}}'];
+        yield 'liste' => ['{"value": []}'];
+    }
+
     #[DataProvider('provideListsAndObjectsSwapped')]
     public function testDistinguishesAnObjectFromAList(string $scenarioJson, string $key, string $expectedJsonType): void
     {

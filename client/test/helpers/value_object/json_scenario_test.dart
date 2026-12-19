@@ -23,6 +23,40 @@ void main() {
     );
   });
 
+  test('lit les valeurs simples', () {
+    final JsonScenario scenario = JsonScenario.fromJson(
+      '{"label": "lait", "isChecked": true, "count": 2, "weight": 1.5, '
+          '"checkedBy": null}',
+      'scénario',
+    );
+
+    expect(scenario.getNullableScalar('label'), 'lait');
+    expect(scenario.getNullableScalar('isChecked'), isTrue);
+    expect(scenario.getNullableScalar('count'), 2);
+    expect(scenario.getNullableScalar('weight'), 1.5);
+    expect(scenario.getNullableScalar('checkedBy'), isNull);
+  });
+
+  group('refuse une valeur qui n’est pas simple', () {
+    final Map<String, String> nonScalarJsonByDescription = <String, String>{
+      'clé manquante': '{}',
+      'objet': '{"value": {}}',
+      'liste': '{"value": []}',
+    };
+
+    for (final MapEntry<String, String> nonScalarCase
+        in nonScalarJsonByDescription.entries) {
+      test(nonScalarCase.key, () {
+        expect(() {
+          JsonScenario.fromJson(
+            nonScalarCase.value,
+            'scénario',
+          ).getNullableScalar('value');
+        }, throwsA(isA<FormatException>()));
+      });
+    }
+  });
+
   group('distingue un objet d’une liste', () {
     final List<_SwappedJsonCase> swappedJsonCases = <_SwappedJsonCase>[
       _SwappedJsonCase(

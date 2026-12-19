@@ -70,6 +70,25 @@ class JsonScenario {
     return propertyValue;
   }
 
+  /// Une valeur JSON simple : texte, booléen, nombre ou `null`, comme la
+  /// valeur d’un champ dans une opération. La clé doit être présente.
+  Object? getNullableScalar(String key) {
+    if (!has(key)) {
+      throw FormatException('$context : clé « $key » manquante.');
+    }
+    final Object? propertyValue = _properties[key];
+    if (propertyValue != null &&
+        propertyValue is! String &&
+        propertyValue is! num &&
+        propertyValue is! bool) {
+      throw FormatException(
+        '$context : texte, booléen, nombre ou null attendu pour « $key ».',
+      );
+    }
+
+    return propertyValue;
+  }
+
   /// Un objet JSON dont chaque valeur est un objet, par exemple les
   /// appareils d’un scénario, rangés par nom.
   Map<String, JsonScenario> getObjectsByName(String key) {
