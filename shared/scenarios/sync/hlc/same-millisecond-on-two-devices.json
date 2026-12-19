@@ -1,0 +1,31 @@
+{
+    "description": "Un HLC reçu de la même milliseconde fait passer le compteur au-delà du plus grand des deux",
+    "devices": {
+        "phone": {
+            "deviceId": "01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "lastHlc": "1734567890123-0001-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    },
+    "steps": [
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567890123,
+            "action": "receive",
+            "remoteHlc": "1734567890123-0008-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "expectedHlc": "1734567890123-0009-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        },
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567890123,
+            "action": "next",
+            "expectedHlc": "1734567890123-0010-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        },
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567890123,
+            "action": "receive",
+            "remoteHlc": "1734567890123-0004-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "expectedHlc": "1734567890123-0011-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    ]
+}

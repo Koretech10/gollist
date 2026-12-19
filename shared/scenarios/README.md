@@ -1,0 +1,42 @@
+# Scénarios partagés
+
+Cas JSON exécutés par les tests PHP **et** Dart (`docs/normes/commun.md` §3.2) : un même fichier doit donner le même résultat des deux côtés. Toute modification d’une règle de synchronisation passe d’abord par ces fichiers, puis par les deux implémentations, dans le même commit.
+
+Un dossier par domaine (`sync/`…), puis un dossier par famille de scénarios, et un fichier par scénario, nommé en anglais et en kebab-case. Les noms des clés JSON sont en anglais, les descriptions en français. Chaque fichier porte une clé `description` : elle sert de nom au test, des deux côtés.
+
+| Dossier | Ce qu’il vérifie | Lu par |
+|---|---|---|
+| `sync/hlc/` | Échange de HLC entre appareils (`HlcFactory`) : création d’un HLC (`next`) et réception d’un HLC distant (`receive`) | `server/tests/Shared/Scenario/Sync/HlcExchangeScenarioTest.php` |
+
+## `sync/hlc/`
+
+Un ou plusieurs appareils, puis une suite d’étapes jouées dans l’ordre. Chaque appareil garde son dernier HLC : une étape réussie le remplace par le HLC obtenu, une étape en erreur le laisse inchangé.
+
+```json
+{
+    "description": "Un appareil en retard rattrape l’horloge d’un autre appareil",
+    "devices": {
+        "phone": {
+            "deviceId": "01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "lastHlc": null
+        }
+    },
+    "steps": [
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567890123,
+            "action": "next",
+            "expectedHlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    ]
+}
+```
+
+- `devices` : les appareils, par nom. `deviceId` est l’ULID de l’appareil ; `lastHlc` son dernier HLC au début du scénario, `null` s’il n’en a encore aucun.
+- `steps` : les étapes, chacune sur l’appareil `device`, dont l’horloge indique alors `clockMilliseconds` (millisecondes depuis le 1er janvier 1970, en UTC).
+- `action` :
+  - `next` : l’appareil crée le HLC d’une modification locale ;
+  - `receive` : l’appareil reçoit `remoteHlc`, le HLC d’une modification faite sur un autre appareil, et en déduit son nouveau dernier HLC.
+- Résultat attendu, l’un ou l’autre :
+  - `expectedHlc` : le HLC obtenu ;
+  - `expectedError` : l’erreur levée, `hlcOverflow` (le HLC suivant ne tient plus dans le format) ou `invalidHlc` (HLC distant mal formé).

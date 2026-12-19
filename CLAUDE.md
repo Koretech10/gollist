@@ -63,7 +63,8 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 │   ├── test/                    # tests, en miroir de lib/ (voir docs/normes/client.md §9)
 │   └── assets/help/             # aide intégrée, en Markdown, en français
 └── shared/
-    └── sync-scenarios/          # cas JSON exécutés par les tests PHP ET Dart (voir docs/normes/commun.md §3.2)
+    └── scenarios/
+        └── sync/                # cas JSON exécutés par les tests PHP ET Dart (voir docs/normes/commun.md §3.2)
 ```
 
 Tout fichier d’exploitation (Dockerfile, fichiers compose, configuration de FrankenPHP, de Caddy ou de PHP, point d’entrée des conteneurs, déploiement) vit dans `ops/`. `server/` et `client/` ne contiennent que le code des applications et leur configuration. Les fichiers compose étant dans `ops/`, `docker compose` se lance par le `Makefile`, qui lui passe ces fichiers.

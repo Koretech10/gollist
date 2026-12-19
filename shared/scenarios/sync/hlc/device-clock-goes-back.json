@@ -1,0 +1,35 @@
+{
+    "description": "Les HLC d’un appareil restent croissants quand son horloge recule",
+    "devices": {
+        "phone": {
+            "deviceId": "01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "lastHlc": null
+        }
+    },
+    "steps": [
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567890123,
+            "action": "next",
+            "expectedHlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        },
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567830123,
+            "action": "next",
+            "expectedHlc": "1734567890123-0001-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        },
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567830123,
+            "action": "next",
+            "expectedHlc": "1734567890123-0002-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        },
+        {
+            "device": "phone",
+            "clockMilliseconds": 1734567890124,
+            "action": "next",
+            "expectedHlc": "1734567890124-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    ]
+}
