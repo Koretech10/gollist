@@ -19,6 +19,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 - Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
 - Constantes typées : `public const string ROLE_ADMIN = 'ROLE_ADMIN';`.
 - `match` plutôt que `switch`.
+- Pas de *property hooks* (`public int $foo { get => …; }`) : une valeur calculée s’obtient par une méthode (`getFoo()`).
 - Tableaux typés en PHPDoc (`list<Operation>`, `array<string, mixed>`, `array{…}`). Un *array shape* réutilisé (lot d’opérations, instantané…) est déclaré **une seule fois** en `@phpstan-type`, puis importé avec `@phpstan-import-type`.
 - Cast PHPDoc avant un retour non typé par Doctrine :
   ```php

@@ -85,7 +85,10 @@ class Foo
     public ?int $qux = null;
     private static int $total = 0;
 
-    public int $doubledBar { get => $this->bar * 2; } // property hook, PHP 8.4+
+    public function getDoubledBar(): int
+    {
+        return $this->bar * 2;
+    }
 }
 ```
 
@@ -97,7 +100,7 @@ class Foo
 | `Bar _bar;` (non nullable, initialisée dans le constructeur) | `private Bar $bar;` |
 | `int? foo;` | `public ?int $foo = null;` |
 | `static int _foo = 0;` | `private static int $foo = 0;` |
-| `int get foo => _bar.baz;` (getter calculé) | `public int $foo { get => $this->bar->baz; }` (*property hook*, PHP 8.4+) |
+| `int get foo => _bar.baz;` (getter calculé, lu `object.foo`) | `public function getFoo(): int` (lu `$object->getFoo()`) |
 
 ## Constructeur et promotion de propriété
 
