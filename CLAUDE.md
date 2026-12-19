@@ -39,7 +39,7 @@ Invariants à ne jamais enfreindre, quel que soit le code touché :
 ├── .editorconfig                # formatage des fichiers (voir docs/normes/commun.md §1.5)
 ├── .editorconfig-checker.json   # fichiers exclus de `make editorconfig-check`
 ├── .githooks/                   # vérifications avant commit (pre-commit) et avant push (pre-push), voir §3
-├── .claude/skills/              # skills de Claude Code propres au dépôt (`regroup-commits`, voir §4.4)
+├── .claude/skills/              # skills de Claude Code propres au dépôt (`check-docs-consistency`, `regroup-commits`, voir §4)
 ├── scripts/
 │   └── doctor.sh                # diagnostic du poste de développement (`make doctor`)
 ├── ops/                         # exploitation : tout ce qui construit ou fait tourner les conteneurs
@@ -118,6 +118,7 @@ Le code est généré à 99 % par l’IA et relu par un humain : chaque commit d
 - Toute modification de l’interprétation des lignes ou de la fusion d’articles arrive **avec les cas de test qui la couvrent**, dans le même commit. Un commit qui fait baisser la couverture de la grammaire ou de la normalisation est refusé.
 - Toute modification d’un comportement visible par l’utilisateur **met à jour l’aide intégrée** (`client/assets/help/`) dans le même commit. Cette règle s’applique à partir du lot 8 du plan, qui crée l’aide ; avant, l’aide n’existe pas et n’est pas mise à jour.
 - Le dernier commit d’une PR passe sa ligne du plan (`docs/plan-de-developpement.md`) à `✅ Faite` dans la colonne Avancement, et met à jour la description de la PR dans le plan si elle a changé en cours de route.
+- Une PR qui modifie une règle, une norme ou l’organisation du dépôt vérifie, avant le push, que la documentation reste cohérente, avec le skill `check-docs-consistency` (`.claude/skills/check-docs-consistency/SKILL.md`).
 - Une correction de bug commence par le cas de test qui le reproduit.
 
 ### 4.2 Messages de commit
