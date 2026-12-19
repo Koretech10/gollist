@@ -6,7 +6,7 @@ Un dossier par domaine (`sync/`…), puis un dossier par famille de scénarios, 
 
 | Dossier | Ce qu’il vérifie | Lu par |
 |---|---|---|
-| `sync/hlc/` | Échange de HLC entre appareils (`HlcFactory`) : création d’un HLC (`next`) et réception d’un HLC distant (`receive`) | `server/tests/Shared/Scenario/Sync/HlcExchangeScenarioTest.php` |
+| `sync/hlc/` | Échange de HLC entre appareils (`HlcFactory`) : création d’un HLC (`next`) et réception d’un HLC distant (`receive`) | `server/tests/Shared/Scenario/Sync/HlcExchangeScenarioTest.php`, `client/test/shared/scenario/sync/hlc_exchange_scenario_test.dart` |
 
 ## `sync/hlc/`
 
