@@ -36,7 +36,7 @@ Domaines : `Core` (transversal et technique : santé du serveur, horloge, ULID�
 | Dossier du domaine | Contenu |
 |---|---|
 | `Entity/` | Entités Doctrine |
-| `Enum/` | Enums PHP adossés `string` |
+| `Enum/` | Enums PHP *backed* |
 | `Command/` + `CommandHandler/` | Écritures (bus `command.bus`) |
 | `Query/` + `QueryHandler/` | Lectures complexes (bus `query.bus`), si besoin |
 | `ApiResource/` | Ressources API Platform qui ne sont pas des entités (`Health`, `Snapshot`) |
@@ -95,7 +95,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 
 ## 5. Enums
 
-- Toujours *backed* `string`, cas en `UPPER_SNAKE_CASE`, valeurs en `lower_snake_case`, sauf quand la valeur fait partie du protocole (`commun.md` §2) : elle reprend alors exactement la valeur du protocole.
+- Toujours *backed*, par une valeur scalaire : `string` ou `int`, les seuls types que PHP accepte. Cas en `UPPER_SNAKE_CASE` ; valeurs `string` en `lower_snake_case`, sauf quand la valeur fait partie du protocole (`commun.md` §2) : elle reprend alors exactement la valeur du protocole.
 - Libellé éventuel porté par l’enum (`label(): string`, en français) via `match`.
 
 ## 6. Commandes et handlers (Messenger)

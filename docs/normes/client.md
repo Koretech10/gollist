@@ -78,6 +78,17 @@ lib/
 - Fichiers en `snake_case.dart`, une classe publique principale par fichier, nommée comme le fichier.
 - Types en `PascalCase`, membres, constantes et valeurs d’enum en `lowerCamelCase` (convention Dart, pas de `UPPER_SNAKE_CASE`).
 - Les valeurs envoyées au serveur sont déclarées explicitement (`commun.md` §2) : ne jamais sérialiser avec `.name` ou `runtimeType`.
+- Enums toujours à valeur scalaire (`String`, `int`, `double` ou `bool`), comme les enums *backed* du serveur (`server.md` §5) : chaque cas porte sa valeur dans un champ `final <Type> value`. Une valeur `String` s’écrit en `lower_snake_case`, sauf quand elle fait partie du protocole (`commun.md` §2) : elle reprend alors exactement la valeur du protocole. Une enum qui existe aussi côté serveur a le même type et les mêmes valeurs des deux côtés : `String` ou `int`, puisque PHP n’accepte que ces deux types. Une valeur relue (protocole, base locale) se convertit par une méthode statique `fromValue()`, équivalent de `from()` en PHP, écrite quand elle sert.
+  ```dart
+  enum FieldResolution {
+    apply('apply'),
+    keepCurrent('keep_current');
+
+    const FieldResolution(this.value);
+
+    final String value;
+  }
+  ```
 
 ## 5. Base locale (drift)
 
