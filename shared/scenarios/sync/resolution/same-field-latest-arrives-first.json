@@ -1,0 +1,65 @@
+{
+    "description": "Deux appareils modifient le même champ : la plus récente gagne, même arrivée en premier",
+    "initialState": [
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "label",
+            "value": "2 L lait",
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        },
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "isChecked",
+            "value": false,
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        },
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000002",
+            "field": "label",
+            "value": "pain",
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    ],
+    "operations": [
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "label",
+            "value": "1 pack lait",
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
+        },
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "label",
+            "value": "1 L lait",
+            "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    ],
+    "expectedState": [
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "label",
+            "value": "1 pack lait",
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
+        },
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "isChecked",
+            "value": false,
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        },
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000002",
+            "field": "label",
+            "value": "pain",
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    ]
+}
