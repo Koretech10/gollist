@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'json_scenario.dart';
+import 'swapped_json_case.dart';
 
 /// JsonScenario doit lire un scénario exactement comme son équivalent PHP :
 /// un fichier accepté d’un côté et refusé de l’autre fausserait le contrat
@@ -58,26 +59,26 @@ void main() {
   });
 
   group('distingue un objet d’une liste', () {
-    final List<_SwappedJsonCase> swappedJsonCases = <_SwappedJsonCase>[
-      _SwappedJsonCase(
+    final List<SwappedJsonCase> swappedJsonCases = <SwappedJsonCase>[
+      SwappedJsonCase(
         description: 'liste vide à la place des appareils',
         scenarioJson: '{"devices": []}',
         key: 'devices',
         expectedJsonType: 'object',
       ),
-      _SwappedJsonCase(
+      SwappedJsonCase(
         description: 'liste d’objets à la place des appareils',
         scenarioJson: '{"devices": [{}]}',
         key: 'devices',
         expectedJsonType: 'object',
       ),
-      _SwappedJsonCase(
+      SwappedJsonCase(
         description: 'objet vide à la place des étapes',
         scenarioJson: '{"steps": {}}',
         key: 'steps',
         expectedJsonType: 'list',
       ),
-      _SwappedJsonCase(
+      SwappedJsonCase(
         description: 'objet à la place des étapes',
         scenarioJson: '{"steps": {"first": {}}}',
         key: 'steps',
@@ -85,7 +86,7 @@ void main() {
       ),
     ];
 
-    for (final _SwappedJsonCase swappedJsonCase in swappedJsonCases) {
+    for (final SwappedJsonCase swappedJsonCase in swappedJsonCases) {
       test(swappedJsonCase.description, () {
         expect(() {
           final JsonScenario scenario = JsonScenario.fromJson(
@@ -101,22 +102,4 @@ void main() {
       });
     }
   });
-}
-
-class _SwappedJsonCase {
-  _SwappedJsonCase({
-    required this.description,
-    required this.scenarioJson,
-    required this.key,
-    required this.expectedJsonType,
-  });
-
-  final String description;
-  final String scenarioJson;
-
-  /// Clé lue dans le scénario.
-  final String key;
-
-  /// `object` ou `list` : le type JSON attendu pour [key].
-  final String expectedJsonType;
 }
