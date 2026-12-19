@@ -19,5 +19,7 @@ class GollistDatabase extends _$GollistDatabase {
   // Toute modification du schéma incrémente ce numéro et ajoute une étape de
   // migration testée (docs/normes/client.md §5).
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion {
+    return 1;
+  }
 }
