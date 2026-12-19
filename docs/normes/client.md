@@ -31,7 +31,7 @@ Application de `commun.md` §1.8 au Dart :
 - `async` / `await` plutôt que `.then()`. Les `Stream` se limitent aux requêtes observées de drift et à l’abonnement Mercure.
 - Une boucle `for` ou un `if` plutôt qu’une chaîne de plus de deux `map` / `where` / `fold`, ou qu’un ternaire imbriqué. Les `if` et `for` dans les listes de widgets restent permis (usage normal de Flutter).
 - Pas de cascade `..` hors des constructions d’objets simples ; pas de méthode d’extension, de surcharge d’opérateur (sauf `==` et `hashCode`), de mixin (sauf ceux imposés par Flutter) ni de `late` sans nécessité justifiée.
-- Constructeurs nommés pour les fabriques (`Operation.fromJson()`), comme les constructeurs statiques nommés en PHP.
+- Constructeurs nommés pour construire un objet depuis un autre format (`Operation.fromJson()`, `Hlc.fromString()`), comme les constructeurs statiques nommés en PHP. Une classe de `factory/` (§3) est autre chose : un service qui crée des objets-valeurs.
 - Pas de getter calculé (`int get foo`) : une valeur calculée s’obtient par une méthode (`int getFoo()`). Seuls les getters imposés par le SDK ou une bibliothèque en sont exemptés (`hashCode`, `schemaVersion` de drift), et s’écrivent avec un corps complet `{ return …; }`, pas avec `=>`.
 - Pas de génération de code hors drift sans validation (pas de `freezed`, `json_serializable`…) : `copyWith`, `fromJson` et `toJson` s’écrivent à la main.
 
