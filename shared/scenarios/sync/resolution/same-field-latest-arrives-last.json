@@ -6,21 +6,24 @@
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
             "value": "2 L lait",
-            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
         },
         {
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
             "field": "isChecked",
             "value": false,
-            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
         },
         {
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000002",
             "field": "label",
             "value": "pain",
-            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
         }
     ],
     "operations": [
@@ -29,14 +32,18 @@
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
             "value": "1 L lait",
-            "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+            "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "previousHlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
         },
         {
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
             "value": "1 pack lait",
-            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "previousHlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "bob"
         }
     ],
     "expectedState": [
@@ -45,21 +52,31 @@
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
             "value": "1 pack lait",
-            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "author": "bob"
         },
         {
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
             "field": "isChecked",
             "value": false,
-            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
         },
         {
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000002",
             "field": "label",
             "value": "pain",
-            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
+        }
+    ],
+    "expectedNotifications": [
+        {
+            "recipient": "alice",
+            "overwrittenHlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "winningHlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
         }
     ]
 }

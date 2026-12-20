@@ -9,6 +9,8 @@ import '../../../helpers/value_object/json_scenario.dart';
 /// Joue les scénarios partagés de shared/scenarios/sync/resolution/, dont le
 /// format est décrit dans shared/scenarios/README.md. Le serveur joue les
 /// mêmes fichiers : les deux FieldResolver doivent aboutir au même état.
+/// Seul le serveur détecte les écrasements (CLAUDE.md §7) : l’auteur des
+/// valeurs et les notifications attendues ne sont vérifiés que par lui.
 void main() {
   for (final JsonScenario scenario in SharedScenarioReader.readScenarios(
     'sync/resolution',

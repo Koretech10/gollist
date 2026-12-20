@@ -1,6 +1,6 @@
 # Scénarios partagés
 
-Cas JSON exécutés par les tests PHP **et** Dart (`docs/normes/commun.md` §3.2) : un même fichier doit donner le même résultat des deux côtés. Toute modification d’une règle de synchronisation passe d’abord par ces fichiers, puis par les deux implémentations, dans le même commit.
+Cas JSON exécutés par les tests PHP **et** Dart (`docs/normes/commun.md` §3.2) : un même fichier doit donner le même résultat des deux côtés, à l’exception des notifications d’écrasement, que seul le serveur vérifie (voir `sync/resolution/`). Toute modification d’une règle de synchronisation passe d’abord par ces fichiers, puis par les deux implémentations, dans le même commit.
 
 Un dossier par domaine (`sync/`…), puis un dossier par famille de scénarios, et un fichier par scénario, nommé en anglais et en kebab-case. Les noms des clés JSON sont en anglais, les descriptions en français. Chaque fichier porte une clé `description` : elle sert de nom au test, des deux côtés.
 
@@ -9,7 +9,7 @@ Un dossier par domaine (`sync/`…), puis un dossier par famille de scénarios, 
 | Dossier | Ce qu’il vérifie | Lu par |
 |---|---|---|
 | `sync/hlc/` | Échange de HLC entre appareils (`HlcFactory`) : création d’un HLC (`next`) et réception d’un HLC distant (`receive`) | `server/tests/Shared/Scenario/Sync/HlcExchangeScenarioTest.php`, `client/test/shared/scenario/sync/hlc_exchange_scenario_test.dart` |
-| `sync/resolution/` | Résolution des modifications concurrentes, champ par champ (`FieldResolver`) : la plus récente gagne | `server/tests/Shared/Scenario/Sync/FieldResolutionScenarioTest.php`, `client/test/shared/scenario/sync/field_resolution_scenario_test.dart` |
+| `sync/resolution/` | Résolution des modifications concurrentes, champ par champ (`FieldResolver`) : la plus récente gagne ; détection des écrasements et notification de l’auteur perdant (`OverwriteDetector`, serveur seulement) | `server/tests/Shared/Scenario/Sync/FieldResolutionScenarioTest.php`, `client/test/shared/scenario/sync/field_resolution_scenario_test.dart` |
 
 ## `sync/hlc/`
 
@@ -46,7 +46,7 @@ Un ou plusieurs appareils, puis une suite d’étapes jouées dans l’ordre. Ch
 
 ## `sync/resolution/`
 
-L’état initial de quelques champs, puis les opérations, dans l’ordre où elles arrivent, et l’état attendu une fois toutes appliquées. Chaque opération est résolue face à la valeur détenue de son champ : si elle gagne, elle en remplace la valeur et le HLC.
+L’état initial de quelques champs, puis les opérations, dans l’ordre où elles arrivent, et l’état et les notifications attendus une fois toutes appliquées. Chaque opération est résolue face à la valeur détenue de son champ : si elle gagne, elle en remplace la valeur, le HLC et l’auteur. Si l’une des deux écrase l’autre, l’auteur perdant reçoit une notification. Le client joue les mêmes fichiers mais n’y vérifie que la valeur et le HLC de chaque champ : seul le serveur détecte les écrasements (`CLAUDE.md` §7).
 
 ```json
 {
@@ -57,7 +57,8 @@ L’état initial de quelques champs, puis les opérations, dans l’ordre où e
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
             "value": "2 L lait",
-            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
         }
     ],
     "operations": [
@@ -66,7 +67,18 @@ L’état initial de quelques champs, puis les opérations, dans l’ordre où e
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
             "value": "1 pack lait",
-            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "previousHlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "bob"
+        },
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "label",
+            "value": "1 L lait",
+            "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "previousHlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
         }
     ],
     "expectedState": [
@@ -75,11 +87,20 @@ L’état initial de quelques champs, puis les opérations, dans l’ordre où e
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
             "value": "1 pack lait",
-            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "author": "bob"
+        }
+    ],
+    "expectedNotifications": [
+        {
+            "recipient": "alice",
+            "overwrittenHlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "winningHlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4"
         }
     ]
 }
 ```
 
-- `initialState`, `expectedState` : un objet par champ, décrit une seule fois : l’entité (`entityType`, `entityId`), le nom du champ (`field`), sa valeur (`value` : texte, booléen, nombre ou `null`) et le HLC de cette valeur (`hlc`). L’état attendu décrit les mêmes champs que l’état initial.
-- `operations` : les modifications, dans leur ordre d’arrivée, avec les mêmes clés : `value` et `hlc` sont la nouvelle valeur et son HLC. Une opération ne vise qu’un champ de l’état initial.
+- `initialState`, `expectedState` : un objet par champ, décrit une seule fois : l’entité (`entityType`, `entityId`), le nom du champ (`field`), sa valeur (`value` : texte, booléen, nombre ou `null`), le HLC de cette valeur (`hlc`) et l’utilisateur qui l’a écrite (`author`). L’état attendu décrit les mêmes champs que l’état initial.
+- `operations` : les modifications, dans leur ordre d’arrivée, avec les mêmes clés : `value`, `hlc` et `author` sont la nouvelle valeur, son HLC et son auteur. `previousHlc` est le HLC de la valeur qu’elle remplaçait sur l’appareil de son auteur : égal au HLC détenu, l’auteur avait reçu la valeur qu’il modifie ; différent, les deux modifications sont concurrentes. Une opération ne vise qu’un champ de l’état initial. Le serveur ignore une opération déjà reçue, reconnue à son HLC comme il le ferait à son `id` ; pour l’état, le `FieldResolver` la laisse sans effet.
+- `expectedNotifications` : les notifications d’écrasement, dans l’ordre où elles sont créées, `[]` s’il n’y en a aucune. Chacune nomme son destinataire (`recipient`), l’auteur de l’écriture écrasée, puis le HLC de l’écriture écrasée (`overwrittenHlc`) et celui de l’écriture gagnante (`winningHlc`). Une écriture n’est écrasée que si les deux modifications sont concurrentes, d’auteurs différents et de valeurs différentes : deux personnes qui cochent le même article ne déclenchent rien.
