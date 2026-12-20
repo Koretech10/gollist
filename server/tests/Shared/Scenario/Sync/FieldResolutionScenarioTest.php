@@ -82,23 +82,25 @@ class FieldResolutionScenarioTest extends TestCase
                 continue;
             }
 
-            if (null === $entityState) {
-                self::fail(\sprintf('%s : entité appliquée sans être connue.', $operation->getContext()));
-            }
-
             if (OperationKind::DELETE === $operationKind) {
+                // Une entité inconnue devient une pierre tombale sans champs.
+                $currentWrites = $entityState['fields'] ?? [];
                 $incomingDeletion = new EntityDeletion(Hlc::fromString($incomingHlc), $operation->getString('author'));
                 $overwrittenWrites = $overwriteDetector->detectWritesOverwrittenByDeletion(
-                    currentWrites: \array_values($entityState['fields']),
+                    currentWrites: \array_values($currentWrites),
                     incomingDeletion: $incomingDeletion,
                     incomingPreviousHlc: Hlc::fromString($operation->getString('previousHlc')),
                 );
                 foreach ($overwrittenWrites as $overwrittenWrite) {
                     $notifications[] = self::describeNotification($overwrittenWrite, $incomingDeletion->getHlc());
                 }
-                $entityStates[$entityKey]['deletion'] = $incomingDeletion;
+                $entityStates[$entityKey] = ['fields' => $currentWrites, 'deletion' => $incomingDeletion];
 
                 continue;
+            }
+
+            if (null === $entityState) {
+                self::fail(\sprintf('%s : entité modifiée sans être connue.', $operation->getContext()));
             }
 
             $field = $operation->getString('field');

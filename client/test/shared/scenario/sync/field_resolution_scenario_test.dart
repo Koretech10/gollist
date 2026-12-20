@@ -79,10 +79,14 @@ void _playScenario(JsonScenario scenario) {
         fieldStates[entityKey] = createdFieldStates;
         deletionHlcs[entityKey] = null;
       case OperationKind.delete:
+        // Une entité inconnue devient une pierre tombale sans champs.
+        if (entityFieldStates == null) {
+          fieldStates[entityKey] = <String, Map<String, Object?>>{};
+        }
         deletionHlcs[entityKey] = incomingHlc;
       case OperationKind.update:
         if (entityFieldStates == null) {
-          fail('${operation.context} : entité appliquée sans être connue.');
+          fail('${operation.context} : entité modifiée sans être connue.');
         }
         final String field = operation.getString('field');
         final Map<String, Object?>? currentFieldState =

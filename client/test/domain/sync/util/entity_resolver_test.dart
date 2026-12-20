@@ -48,7 +48,7 @@ void main() {
       description: 'suppression d’une entité inconnue',
       operationKind: OperationKind.delete,
       entityStatus: EntityStatus.absent,
-      expectedResolution: EntityResolution.keepCurrent,
+      expectedResolution: EntityResolution.apply,
     ),
     EntityOperationCase(
       description: 'suppression d’une entité existante',

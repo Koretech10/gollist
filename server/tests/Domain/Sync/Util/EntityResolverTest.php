@@ -37,7 +37,7 @@ class EntityResolverTest extends TestCase
         yield 'modification d’une entité inconnue' => [OperationKind::UPDATE, EntityStatus::ABSENT, EntityResolution::KEEP_CURRENT];
         yield 'modification d’une entité existante' => [OperationKind::UPDATE, EntityStatus::ALIVE, EntityResolution::APPLY];
         yield 'modification d’une entité supprimée' => [OperationKind::UPDATE, EntityStatus::DELETED, EntityResolution::KEEP_CURRENT];
-        yield 'suppression d’une entité inconnue' => [OperationKind::DELETE, EntityStatus::ABSENT, EntityResolution::KEEP_CURRENT];
+        yield 'suppression d’une entité inconnue' => [OperationKind::DELETE, EntityStatus::ABSENT, EntityResolution::APPLY];
         yield 'suppression d’une entité existante' => [OperationKind::DELETE, EntityStatus::ALIVE, EntityResolution::APPLY];
         yield 'suppression d’une entité supprimée' => [OperationKind::DELETE, EntityStatus::DELETED, EntityResolution::KEEP_CURRENT];
     }
