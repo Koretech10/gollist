@@ -215,7 +215,7 @@ Un utilisateur est prévenu uniquement quand une modification concurrente annule
 - **Cas notifiés** : sa valeur d’un champ remplacée par une valeur concurrente différente ; un article qu’il a modifié supprimé par une suppression concurrente. Deux personnes qui cochent le même article ne déclenchent rien.
 - **Contenu** : l’article, le champ, l’ancienne et la nouvelle valeur, l’auteur. Exemple : « Ta modification “2 L lait” a été remplacée par “1 pack lait” (Marie) ».
 - **Canal** : notification dans l’application, affichée à la synchronisation suivante et conservée jusqu’à lecture. Pas de notification système, ni sur Android ni dans le navigateur : les deux exigeraient un service tiers de notifications push.
-- **Détection** : chaque opération transporte l’horodatage de la valeur qu’elle remplace. Si le serveur détient une valeur plus récente d’un autre auteur, il sait que les deux modifications sont concurrentes et crée la notification pour l’auteur perdant.
+- **Détection** : chaque opération transporte l’horodatage de la valeur qu’elle remplace. Si le serveur détient une valeur plus récente d’un autre auteur, il sait que les deux modifications sont concurrentes et crée la notification pour l’auteur perdant. Une suppression transporte le plus récent horodatage de l’entité connu de son auteur : chaque champ modifié plus récemment par un autre auteur notifie celui-ci. Une modification reçue après la suppression de son entité est refusée et notifiée à son auteur, sauf s’il est aussi l’auteur de la suppression.
 
 ### Exigences mesurables
 
@@ -308,7 +308,7 @@ Une instance correspond à un foyer : aucune entité « foyer » n’est nécess
 | `ListTemplate` | `id`, `name` | Point de départ d’une nouvelle liste |
 | `TemplateCategory` | `id`, `listTemplate`, `name`, `position`, `isDefault` | Catégorie copiée à la création d’une liste |
 | `TemplateItem` | `id`, `templateCategory`, `label`, `position` | Article récurrent copié à la création d’une liste |
-| `Operation` | `id`, `actionId`, `deviceId`, `author`, `entityType`, `entityId`, `field`, `value`, `hlc`, `previousHlc`, `serverSequence` | Journal de synchronisation |
+| `Operation` | `id`, `actionId`, `deviceId`, `author`, `kind`, `entityType`, `entityId`, `field`, `value`, `hlc`, `previousHlc`, `serverSequence` | Journal de synchronisation |
 | `Notification` | `id`, `recipient`, `overwrittenOperation`, `winningOperation`, `isRead` | Avertissement d’écrasement |
 
 Conventions : entités en PascalCase et champs en camelCase, comme le veut Doctrine ; tables et colonnes en snake\_case en base. L’entité liste s’appelle `ShoppingList` car `list` est un mot réservé en PHP.
@@ -321,8 +321,10 @@ Champs communs à toutes les entités synchronisées (ShoppingList, Category, It
 
 Format des champs de `Operation` :
 
+- `kind` : le genre de l’opération, `create` (création), `update` (modification d’un champ) ou `delete` (suppression). Le serveur ne le déduit jamais de la forme de `field` ou de `value`.
+- `field` : le champ modifié, pour une modification seulement ; vide pour une création et une suppression.
 - `value` : la nouvelle valeur du champ, encodée en JSON (texte, booléen, nombre ou `null`). Une création porte l’objet complet, une suppression une valeur vide.
-- `hlc` et `previousHlc` : chaînes de taille fixe `horodatage-compteur-appareil` (millisecondes sur 13 chiffres, compteur sur 4 chiffres, identifiant d’appareil), de sorte que l’ordre alphabétique soit l’ordre chronologique et que deux horodatages ne soient jamais égaux. `previousHlc` est l’horodatage de la valeur remplacée, vide pour une création.
+- `hlc` et `previousHlc` : chaînes de taille fixe `horodatage-compteur-appareil` (millisecondes sur 13 chiffres, compteur sur 4 chiffres, identifiant d’appareil), de sorte que l’ordre alphabétique soit l’ordre chronologique et que deux horodatages ne soient jamais égaux. `previousHlc` est l’horodatage de la valeur remplacée, vide pour une création. Pour une suppression, c’est le plus récent horodatage de l’entité que connaissait son auteur : un champ modifié depuis par un autre auteur l’a été sans qu’il le sache.
 - `actionId` : identifiant commun aux opérations produites par une même action de l’utilisateur (fusion, retrait des articles cochés, suppression d’une catégorie), pour pouvoir l’annuler en une seule fois.
 
 `updatedBy` et `checkedAt` permettent d’afficher l’auteur de la dernière modification et l’heure du cochage. L’historique complet (F12) s’appuie sur le journal d’opérations ; il couvre donc les 90 derniers jours.

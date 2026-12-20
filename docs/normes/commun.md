@@ -31,6 +31,7 @@ Un concept porte le même nom en Dart, en PHP et dans le protocole. Utiliser ces
 | cocher | `check` (`isChecked`, `checkedBy`, `checkedAt`) |
 | modèle de liste | `ListTemplate`, `TemplateCategory`, `TemplateItem` |
 | opération, file d’opérations | `Operation`, `OperationQueue` |
+| genre d’opération : création, modification, suppression | `OperationKind` : `create`, `update`, `delete` |
 | horodatage hybride | `hlc` (objet-valeur `Hlc`, créé par `HlcFactory`) |
 | numéro de séquence | `serverSequence` |
 | pierre tombale | `deletedAt` (« tombstone » dans les commentaires anglais du code tiers) |
