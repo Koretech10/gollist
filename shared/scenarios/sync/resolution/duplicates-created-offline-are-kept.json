@@ -1,0 +1,65 @@
+{
+    "description": "Deux appareils ajoutent hors ligne le même article : les deux sont conservés",
+    "initialState": [],
+    "operations": [
+        {
+            "kind": "create",
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "value": {
+                "label": "lait",
+                "isChecked": false
+            },
+            "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
+        },
+        {
+            "kind": "create",
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000002",
+            "value": {
+                "label": "lait",
+                "isChecked": false
+            },
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "author": "bob"
+        }
+    ],
+    "expectedState": [
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "fields": {
+                "label": {
+                    "value": "lait",
+                    "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                },
+                "isChecked": {
+                    "value": false,
+                    "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            },
+            "deletion": null
+        },
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000002",
+            "fields": {
+                "label": {
+                    "value": "lait",
+                    "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+                    "author": "bob"
+                },
+                "isChecked": {
+                    "value": false,
+                    "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+                    "author": "bob"
+                }
+            },
+            "deletion": null
+        }
+    ],
+    "expectedNotifications": []
+}

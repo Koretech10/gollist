@@ -40,6 +40,49 @@ class JsonScenarioTest extends TestCase
         self::assertNull($scenario->getNullableScalar('checkedBy'));
     }
 
+    public function testReadsANullableObject(): void
+    {
+        $scenario = JsonScenario::fromJson('{"deletion": {"author": "alice"}, "noDeletion": null}', 'scénario');
+
+        self::assertSame('alice', $scenario->getNullableObject('deletion')?->getString('author'));
+        self::assertNull($scenario->getNullableObject('noDeletion'));
+    }
+
+    #[DataProvider('provideNonObjectValues')]
+    public function testRejectsANonObjectValue(string $scenarioJson): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+
+        JsonScenario::fromJson($scenarioJson, 'scénario')->getNullableObject('value');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideNonObjectValues(): iterable
+    {
+        yield 'clé manquante' => ['{}'];
+        yield 'chaîne' => ['{"value": "lait"}'];
+        yield 'liste' => ['{"value": []}'];
+    }
+
+    public function testReadsScalarValuesByName(): void
+    {
+        $scenario = JsonScenario::fromJson('{"value": {"label": "lait", "isChecked": false, "checkedBy": null}}', 'scénario');
+
+        self::assertSame(
+            ['label' => 'lait', 'isChecked' => false, 'checkedBy' => null],
+            $scenario->getNullableScalarsByName('value'),
+        );
+    }
+
+    public function testRejectsANonScalarValueByName(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+
+        JsonScenario::fromJson('{"value": {"label": {}}}', 'scénario')->getNullableScalarsByName('value');
+    }
+
     #[DataProvider('provideNonScalarValues')]
     public function testRejectsANonScalarValue(string $scenarioJson): void
     {

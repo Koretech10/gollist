@@ -134,6 +134,38 @@ readonly class JsonScenario
     }
 
     /**
+     * Un objet JSON, ou null. La clé doit être présente.
+     */
+    public function getNullableObject(string $key): ?self
+    {
+        if (!$this->has($key)) {
+            throw new \UnexpectedValueException(\sprintf('%s : clé « %s » manquante.', $this->context, $key));
+        }
+        if (null === $this->properties[$key]) {
+            return null;
+        }
+
+        return self::fromDecodedValue($this->properties[$key], \sprintf('%s, %s', $this->context, $key));
+    }
+
+    /**
+     * Un objet JSON dont chaque valeur est simple (texte, booléen, nombre ou
+     * null), par exemple les champs d’une entité créée, rangés par nom.
+     *
+     * @return array<string, string|int|float|bool|null>
+     */
+    public function getNullableScalarsByName(string $key): array
+    {
+        $decodedScalars = self::fromDecodedValue($this->properties[$key] ?? null, \sprintf('%s, %s', $this->context, $key));
+        $scalarsByName = [];
+        foreach (\array_keys($decodedScalars->properties) as $name) {
+            $scalarsByName[$name] = $decodedScalars->getNullableScalar($name);
+        }
+
+        return $scalarsByName;
+    }
+
+    /**
      * Un objet JSON dont chaque valeur est un objet, par exemple les
      * appareils d’un scénario, rangés par nom.
      *

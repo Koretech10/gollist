@@ -15,7 +15,8 @@
                     "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
                     "author": "alice"
                 }
-            }
+            },
+            "deletion": null
         },
         {
             "entityType": "Item",
@@ -26,11 +27,13 @@
                     "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
                     "author": "alice"
                 }
-            }
+            },
+            "deletion": null
         }
     ],
     "operations": [
         {
+            "kind": "update",
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
             "field": "isChecked",
@@ -40,6 +43,7 @@
             "author": "bob"
         },
         {
+            "kind": "update",
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
@@ -64,7 +68,8 @@
                     "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
                     "author": "bob"
                 }
-            }
+            },
+            "deletion": null
         },
         {
             "entityType": "Item",
@@ -75,7 +80,8 @@
                     "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
                     "author": "alice"
                 }
-            }
+            },
+            "deletion": null
         }
     ],
     "expectedNotifications": []

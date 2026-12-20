@@ -1,0 +1,71 @@
+{
+    "description": "Une modification reçue après la suppression concurrente de son article est refusée, même plus récente",
+    "initialState": [
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "fields": {
+                "label": {
+                    "value": "2 L lait",
+                    "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                },
+                "isChecked": {
+                    "value": false,
+                    "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            },
+            "deletion": null
+        }
+    ],
+    "operations": [
+        {
+            "kind": "delete",
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "previousHlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
+        },
+        {
+            "kind": "update",
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "label",
+            "value": "1 pack lait",
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "previousHlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "bob"
+        }
+    ],
+    "expectedState": [
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "fields": {
+                "label": {
+                    "value": "2 L lait",
+                    "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                },
+                "isChecked": {
+                    "value": false,
+                    "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            },
+            "deletion": {
+                "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                "author": "alice"
+            }
+        }
+    ],
+    "expectedNotifications": [
+        {
+            "recipient": "bob",
+            "overwrittenHlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "winningHlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3"
+        }
+    ]
+}

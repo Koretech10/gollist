@@ -9,7 +9,7 @@ Un dossier par domaine (`sync/`…), puis un dossier par famille de scénarios, 
 | Dossier | Ce qu’il vérifie | Lu par |
 |---|---|---|
 | `sync/hlc/` | Échange de HLC entre appareils (`HlcFactory`) : création d’un HLC (`next`) et réception d’un HLC distant (`receive`) | `server/tests/Shared/Scenario/Sync/HlcExchangeScenarioTest.php`, `client/test/shared/scenario/sync/hlc_exchange_scenario_test.dart` |
-| `sync/resolution/` | Résolution des modifications concurrentes, champ par champ (`FieldResolver`) : la plus récente gagne ; détection des écrasements et notification de l’auteur perdant (`OverwriteDetector`, serveur seulement) | `server/tests/Shared/Scenario/Sync/FieldResolutionScenarioTest.php`, `client/test/shared/scenario/sync/field_resolution_scenario_test.dart` |
+| `sync/resolution/` | Résolution des opérations concurrentes : face à l’état de l’entité (`EntityResolver`), la suppression gagne et une modification ne crée jamais d’entité ; puis champ par champ (`FieldResolver`), la plus récente gagne ; détection des écrasements et notification de l’auteur perdant (`OverwriteDetector`, serveur seulement) | `server/tests/Shared/Scenario/Sync/FieldResolutionScenarioTest.php`, `client/test/shared/scenario/sync/field_resolution_scenario_test.dart` |
 
 ## `sync/hlc/`
 
@@ -46,7 +46,7 @@ Un ou plusieurs appareils, puis une suite d’étapes jouées dans l’ordre. Ch
 
 ## `sync/resolution/`
 
-L’état initial de quelques champs, puis les opérations, dans l’ordre où elles arrivent, et l’état et les notifications attendus une fois toutes appliquées. Chaque opération est résolue face à la valeur détenue de son champ : si elle gagne, elle en remplace la valeur, le HLC et l’auteur. Si l’une des deux écrase l’autre, l’auteur perdant reçoit une notification. Le client joue les mêmes fichiers mais n’y vérifie que la valeur et le HLC de chaque champ : seul le serveur détecte les écrasements (`CLAUDE.md` §7).
+L’état initial de quelques entités, puis les opérations, dans l’ordre où elles arrivent, et l’état et les notifications attendus une fois toutes appliquées. Chaque opération est d’abord résolue face à l’état de son entité (`EntityResolver`) : une création ne s’applique qu’à une entité inconnue, une modification et une suppression qu’à une entité existante et non supprimée ; sinon, l’opération est refusée. Une modification acceptée est ensuite résolue face à la valeur détenue de son champ : si elle gagne, elle en remplace la valeur, le HLC et l’auteur. Si l’une des deux écrase l’autre, l’auteur perdant reçoit une notification. Le client joue les mêmes fichiers mais n’y vérifie que la valeur et le HLC de chaque champ, et le HLC de chaque suppression : seul le serveur détecte les écrasements (`CLAUDE.md` §7).
 
 ```json
 {
@@ -61,11 +61,13 @@ L’état initial de quelques champs, puis les opérations, dans l’ordre où e
                     "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
                     "author": "alice"
                 }
-            }
+            },
+            "deletion": null
         }
     ],
     "operations": [
         {
+            "kind": "update",
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
@@ -75,6 +77,7 @@ L’état initial de quelques champs, puis les opérations, dans l’ordre où e
             "author": "bob"
         },
         {
+            "kind": "update",
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
@@ -94,7 +97,8 @@ L’état initial de quelques champs, puis les opérations, dans l’ordre où e
                     "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
                     "author": "bob"
                 }
-            }
+            },
+            "deletion": null
         }
     ],
     "expectedNotifications": [
@@ -107,6 +111,11 @@ L’état initial de quelques champs, puis les opérations, dans l’ordre où e
 }
 ```
 
-- `initialState`, `expectedState` : un objet par entité (`entityType`, `entityId`), décrite une seule fois, avec ses champs (`fields`), rangés par nom. Chaque champ donne sa valeur (`value` : texte, booléen, nombre ou `null`), le HLC de cette valeur (`hlc`) et l’utilisateur qui l’a écrite (`author`). L’état attendu décrit les mêmes champs que l’état initial.
-- `operations` : les modifications, dans leur ordre d’arrivée : l’entité (`entityType`, `entityId`) et le champ (`field`) modifiés, la nouvelle valeur (`value`), son HLC (`hlc`) et son auteur (`author`). `previousHlc` est le HLC de la valeur qu’elle remplaçait sur l’appareil de son auteur : égal au HLC détenu, l’auteur avait reçu la valeur qu’il modifie ; différent, les deux modifications sont concurrentes. Une opération ne vise qu’un champ de l’état initial. Le serveur ignore une opération déjà reçue, reconnue à son HLC comme il le ferait à son `id` ; pour l’état, le `FieldResolver` la laisse sans effet.
-- `expectedNotifications` : les notifications d’écrasement, dans l’ordre où elles sont créées, `[]` s’il n’y en a aucune. Chacune nomme son destinataire (`recipient`), l’auteur de l’écriture écrasée, puis le HLC de l’écriture écrasée (`overwrittenHlc`) et celui de l’écriture gagnante (`winningHlc`). Une écriture n’est écrasée que si les deux modifications sont concurrentes, d’auteurs différents et de valeurs différentes : deux personnes qui cochent le même article ne déclenchent rien.
+- `initialState`, `expectedState` : un objet par entité (`entityType`, `entityId`), décrite une seule fois, avec ses champs (`fields`), rangés par nom, et sa suppression (`deletion`). Chaque champ donne sa valeur (`value` : texte, booléen, nombre ou `null`), le HLC de cette valeur (`hlc`) et l’utilisateur qui l’a écrite (`author`). `deletion` vaut `null` pour une entité qui n’est pas supprimée ; sinon, il donne le HLC de la suppression (`hlc`) et son auteur (`author`). Une entité supprimée garde ses champs. L’état attendu décrit les entités de l’état initial, avec les mêmes champs, et celles que les opérations ont créées.
+- `operations` : les opérations, dans leur ordre d’arrivée. Chacune donne son genre (`kind`), l’entité visée (`entityType`, `entityId`), son HLC (`hlc`) et son auteur (`author`), puis selon son genre :
+  - `update` : le champ modifié (`field`), la nouvelle valeur (`value`) et `previousHlc`, le HLC de la valeur qu’elle remplaçait sur l’appareil de son auteur : égal au HLC détenu, l’auteur avait reçu la valeur qu’il modifie ; différent, les deux modifications sont concurrentes. Elle ne vise qu’un champ que l’entité possède ;
+  - `create` : l’objet complet (`value`), dont chaque champ prend le HLC et l’auteur de l’opération ;
+  - `delete` : `previousHlc`, le plus récent HLC de l’entité que connaissait son auteur.
+
+  Le serveur ignore une opération déjà reçue, reconnue à son HLC comme il le ferait à son `id` ; pour l’état, l’`EntityResolver` et le `FieldResolver` la laissent sans effet.
+- `expectedNotifications` : les notifications d’écrasement, dans l’ordre où elles sont créées, `[]` s’il n’y en a aucune. Chacune nomme son destinataire (`recipient`), l’auteur de l’écriture écrasée, puis le HLC de l’écriture écrasée (`overwrittenHlc`) et celui de l’écriture gagnante (`winningHlc`). Une écriture n’est écrasée que si les deux modifications sont concurrentes, d’auteurs différents et de valeurs différentes : deux personnes qui cochent le même article ne déclenchent rien. Une suppression écrase chaque champ écrit par un autre auteur avec un HLC plus récent que son `previousHlc`, et toute modification d’un autre auteur reçue après elle ; elle est alors l’écriture gagnante. Deux suppressions du même article, ou une modification d’une entité inconnue, ne notifient personne.
