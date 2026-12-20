@@ -93,7 +93,7 @@ Une commande n’est ajoutée au `Makefile`, aux hooks et à ce paragraphe que d
 | `make check` | Vérifie tout le dépôt : `make editorconfig-check`, `make server-check` puis `make client-check`. Les scénarios partagés (`shared/scenarios/`) sont joués des deux côtés. Lancé par le hook pre-push avant chaque push. |
 | `make hooks` | Active les hooks pre-commit et pre-push du dépôt (`git config core.hooksPath .githooks`). À lancer une fois après le clonage. |
 | `make server-lint` | Vérifie le serveur sans les tests, dans un conteneur jetable et sans la base : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max). Lancé par le hook pre-commit quand un commit touche `server/`. |
-| `make server-check` | Vérifie le serveur, dans un conteneur jetable : `make server-lint`, puis tests (PHPUnit, sur la base de test créée au besoin). |
+| `make server-check` | Vérifie le serveur, dans un conteneur jetable : `make server-lint`, puis tests (PHPUnit, sur la base de test créée et migrée au besoin). |
 | `make server-fix` | Corrige le style du serveur (PHP-CS-Fixer). |
 | `make client-lint` | Vérifie le client sans les tests, avec le Flutter du poste : format (`dart format`), analyse statique (`flutter analyze --fatal-infos`). Lancé par le hook pre-commit quand un commit touche `client/`. |
 | `make client-check` | Vérifie le client : `make client-lint`, puis tests (`flutter test`). |
