@@ -4,14 +4,19 @@
         {
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
-            "field": "label",
-            "value": "2 L lait",
-            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
-            "author": "alice"
+            "fields": {
+                "label": {
+                    "value": "2 L lait",
+                    "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            },
+            "deletion": null
         }
     ],
     "operations": [
         {
+            "kind": "update",
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
@@ -21,6 +26,7 @@
             "author": "alice"
         },
         {
+            "kind": "update",
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
             "field": "label",
@@ -34,10 +40,14 @@
         {
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
-            "field": "label",
-            "value": "1 pack lait",
-            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
-            "author": "bob"
+            "fields": {
+                "label": {
+                    "value": "1 pack lait",
+                    "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+                    "author": "bob"
+                }
+            },
+            "deletion": null
         }
     ],
     "expectedNotifications": []

@@ -89,6 +89,33 @@ class JsonScenario {
     return propertyValue;
   }
 
+  /// Un objet JSON, ou `null`. La clé doit être présente.
+  JsonScenario? getNullableObject(String key) {
+    if (!has(key)) {
+      throw FormatException('$context : clé « $key » manquante.');
+    }
+    if (_properties[key] == null) {
+      return null;
+    }
+
+    return JsonScenario.fromDecodedValue(_properties[key], '$context, $key');
+  }
+
+  /// Un objet JSON dont chaque valeur est simple (texte, booléen, nombre ou
+  /// `null`), par exemple les champs d’une entité créée, rangés par nom.
+  Map<String, Object?> getNullableScalarsByName(String key) {
+    final JsonScenario decodedScalars = JsonScenario.fromDecodedValue(
+      _properties[key],
+      '$context, $key',
+    );
+    final Map<String, Object?> scalarsByName = <String, Object?>{};
+    for (final String name in decodedScalars._properties.keys) {
+      scalarsByName[name] = decodedScalars.getNullableScalar(name);
+    }
+
+    return scalarsByName;
+  }
+
   /// Un objet JSON dont chaque valeur est un objet, par exemple les
   /// appareils d’un scénario, rangés par nom.
   Map<String, JsonScenario> getObjectsByName(String key) {

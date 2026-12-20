@@ -31,6 +31,7 @@ Un concept porte le même nom en Dart, en PHP et dans le protocole. Utiliser ces
 | cocher | `check` (`isChecked`, `checkedBy`, `checkedAt`) |
 | modèle de liste | `ListTemplate`, `TemplateCategory`, `TemplateItem` |
 | opération, file d’opérations | `Operation`, `OperationQueue` |
+| genre d’opération : création, modification, suppression | `OperationKind` : `create`, `update`, `delete` |
 | horodatage hybride | `hlc` (objet-valeur `Hlc`, créé par `HlcFactory`) |
 | numéro de séquence | `serverSequence` |
 | pierre tombale | `deletedAt` (« tombstone » dans les commentaires anglais du code tiers) |
@@ -83,7 +84,7 @@ Le relecteur est développeur PHP. Le code, surtout côté Dart, doit se compren
 - **Auteur** : côté serveur, l’auteur d’une opération est l’utilisateur authentifié. Un lot dont une opération annonce un autre auteur est rejeté.
 - **Atomicité côté client** : l’écriture dans la base locale et l’ajout de l’opération à la file se font dans **la même transaction**. La file d’opérations ne doit jamais être perdue, y compris lors d’une migration de schéma local.
 - **Suppression** : toujours par pierre tombale (`deletedAt`) sur les entités synchronisées. Seule la purge à 90 jours supprime physiquement.
-- **Format du protocole** : les valeurs échangées reprennent les noms du cahier des charges (`entityType: "Item"`, `field: "isChecked"`). Les valeurs sérialisées sont déclarées explicitement des deux côtés, jamais déduites d’un nom de classe ou d’enum.
+- **Format du protocole** : les valeurs échangées reprennent les noms du cahier des charges (`kind: "update"`, `entityType: "Item"`, `field: "isChecked"`). Les valeurs sérialisées sont déclarées explicitement des deux côtés, jamais déduites d’un nom de classe ou d’enum.
 - **Règles de résolution dupliquées** (Dart pour l’affichage, PHP qui fait foi) : elles ne divergent jamais. Toute modification passe d’abord par `shared/scenarios/sync/`, puis par les deux implémentations, dans le même commit. La détection des écrasements n’existe qu’en PHP (`CLAUDE.md` §7).
 
 ---

@@ -38,6 +38,61 @@ void main() {
     expect(scenario.getNullableScalar('checkedBy'), isNull);
   });
 
+  test('lit un objet ou null', () {
+    final JsonScenario scenario = JsonScenario.fromJson(
+      '{"deletion": {"author": "alice"}, "noDeletion": null}',
+      'scénario',
+    );
+
+    expect(
+      scenario.getNullableObject('deletion')?.getString('author'),
+      'alice',
+    );
+    expect(scenario.getNullableObject('noDeletion'), isNull);
+  });
+
+  group('refuse une valeur qui n’est ni un objet ni null', () {
+    final Map<String, String> nonObjectJsonByDescription = <String, String>{
+      'clé manquante': '{}',
+      'chaîne': '{"value": "lait"}',
+      'liste': '{"value": []}',
+    };
+
+    for (final MapEntry<String, String> nonObjectCase
+        in nonObjectJsonByDescription.entries) {
+      test(nonObjectCase.key, () {
+        expect(() {
+          JsonScenario.fromJson(
+            nonObjectCase.value,
+            'scénario',
+          ).getNullableObject('value');
+        }, throwsA(isA<FormatException>()));
+      });
+    }
+  });
+
+  test('lit des valeurs simples rangées par nom', () {
+    final JsonScenario scenario = JsonScenario.fromJson(
+      '{"value": {"label": "lait", "isChecked": false, "checkedBy": null}}',
+      'scénario',
+    );
+
+    expect(scenario.getNullableScalarsByName('value'), <String, Object?>{
+      'label': 'lait',
+      'isChecked': false,
+      'checkedBy': null,
+    });
+  });
+
+  test('refuse une valeur rangée par nom qui n’est pas simple', () {
+    expect(() {
+      JsonScenario.fromJson(
+        '{"value": {"label": {}}}',
+        'scénario',
+      ).getNullableScalarsByName('value');
+    }, throwsA(isA<FormatException>()));
+  });
+
   group('refuse une valeur qui n’est pas simple', () {
     final Map<String, String> nonScalarJsonByDescription = <String, String>{
       'clé manquante': '{}',

@@ -1,0 +1,37 @@
+{
+    "description": "Une suppression reçue avant la création de son article pose une pierre tombale : la création reçue ensuite est refusée",
+    "initialState": [],
+    "operations": [
+        {
+            "kind": "delete",
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "previousHlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "bob"
+        },
+        {
+            "kind": "create",
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "value": {
+                "label": "lait",
+                "isChecked": false
+            },
+            "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
+        }
+    ],
+    "expectedState": [
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "fields": {},
+            "deletion": {
+                "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+                "author": "bob"
+            }
+        }
+    ],
+    "expectedNotifications": []
+}
