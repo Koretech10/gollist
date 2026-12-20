@@ -219,6 +219,126 @@ void main() {
     });
   });
 
+  group('génère plusieurs positions entre deux voisines', () {
+    test('aucune position', () {
+      final List<String> positions = _positionGenerator.generateManyBetween(
+        previousPosition: 'V',
+        nextPosition: 'W',
+        count: 0,
+      );
+
+      expect(positions, isEmpty);
+    });
+
+    test('une seule position : celle de generateBetween', () {
+      final List<String> positions = _positionGenerator.generateManyBetween(
+        previousPosition: 'V',
+        nextPosition: 'W',
+        count: 1,
+      );
+
+      expect(positions, <String>['VV']);
+    });
+
+    test('ensemble vide : autour de la première position', () {
+      final List<String> positions = _positionGenerator.generateManyBetween(
+        count: 3,
+      );
+
+      expect(positions, <String>['U', 'V', 'W']);
+    });
+
+    test('1 000 positions croissantes et courtes', () {
+      const String previousPosition = 'V';
+      const String nextPosition = 'W';
+
+      final List<String> positions = _positionGenerator.generateManyBetween(
+        previousPosition: previousPosition,
+        nextPosition: nextPosition,
+        count: 1000,
+      );
+
+      expect(positions.length, 1000);
+      String lowerPosition = previousPosition;
+      for (final String position in positions) {
+        _expectBetween(
+          position: position,
+          previousPosition: lowerPosition,
+          nextPosition: nextPosition,
+        );
+        expect(position.length, lessThanOrEqualTo(5));
+        lowerPosition = position;
+      }
+    });
+
+    test('insère entre deux éléments à égalité en redistribuant la suite', () {
+      // Trois éléments créés hors ligne à la même position « P », rangés
+      // par leur id, entre deux voisins « K » et « T ». On insère un
+      // élément entre le premier et le deuxième.
+      const String previousPosition = 'K';
+      const String nextPosition = 'T';
+      final List<String> displayedOrder = <String>[
+        'premier',
+        'inséré',
+        'deuxième',
+        'troisième',
+      ];
+
+      final List<String> positions = _positionGenerator.generateManyBetween(
+        previousPosition: previousPosition,
+        nextPosition: nextPosition,
+        count: displayedOrder.length,
+      );
+
+      final Map<String, String> positionByElement = <String, String>{};
+      for (int index = 0; index < displayedOrder.length; index++) {
+        positionByElement[displayedOrder[index]] = positions[index];
+      }
+      final List<String> sortedElements = List<String>.of(displayedOrder);
+      sortedElements.sort((String firstElement, String secondElement) {
+        // Chaque élément vient de recevoir sa position.
+        return positionByElement[firstElement]!.compareTo(
+          positionByElement[secondElement]!,
+        );
+      });
+      expect(sortedElements, displayedOrder);
+      expect(positions.first.compareTo(previousPosition), greaterThan(0));
+      expect(positions.last.compareTo(nextPosition), lessThan(0));
+    });
+
+    test('refuse des voisines égales', () {
+      expect(
+        () => _positionGenerator.generateManyBetween(
+          previousPosition: 'P',
+          nextPosition: 'P',
+          count: 2,
+        ),
+        throwsA(isA<InvalidPositionException>()),
+      );
+    });
+
+    test('refuse des voisines dans le mauvais ordre', () {
+      expect(
+        () => _positionGenerator.generateManyBetween(
+          previousPosition: 'W',
+          nextPosition: 'V',
+          count: 2,
+        ),
+        throwsA(isA<InvalidPositionException>()),
+      );
+    });
+
+    test('refuse une position hors format', () {
+      expect(
+        () => _positionGenerator.generateManyBetween(
+          previousPosition: 'V0',
+          count: 2,
+        ),
+        throwsA(isA<InvalidPositionException>()),
+      );
+    });
+  });
+
   group('1 000 insertions successives au même endroit', () {
     test('en fin : la position reste courte', () {
       final List<String> positions = <String>[];

@@ -5,7 +5,8 @@ import 'package:gollist/domain/sync/exception/invalid_position_exception.dart';
 /// base 62, lue comme la partie décimale d’un nombre entre 0 et 1 (« V »
 /// vaut environ 0,5). Entre deux positions, il en existe toujours une
 /// autre : un déplacement ne modifie que l’élément déplacé, sans renuméroter
-/// ses voisins.
+/// ses voisins. Seule exception, des voisins à égalité, créés hors ligne sur
+/// deux appareils, sont d’abord redistribués (generateManyBetween).
 ///
 /// L’alphabet suit l’ordre ASCII (chiffres, majuscules, minuscules) : trier
 /// les positions par String.compareTo() donne le même ordre que le serveur,
@@ -30,15 +31,12 @@ class PositionGenerator {
   /// en fin quand [nextPosition] est nul, en tête quand [previousPosition]
   /// est nul, [firstPosition] quand les deux le sont.
   ///
-  /// Lève [InvalidPositionException] pour une position hors format, ou si
-  /// [previousPosition] ne précède pas [nextPosition].
+  /// Lève [InvalidPositionException] pour une position hors format, si
+  /// [previousPosition] suit [nextPosition], ou si les deux sont égales :
+  /// aucune position ne s’insère entre deux éléments à égalité, il faut
+  /// d’abord les redistribuer avec [generateManyBetween].
   String generateBetween({String? previousPosition, String? nextPosition}) {
-    if (previousPosition != null) {
-      _validate(previousPosition);
-    }
-    if (nextPosition != null) {
-      _validate(nextPosition);
-    }
+    _validateNeighbors(previousPosition, nextPosition);
 
     if (previousPosition == null && nextPosition == null) {
       return firstPosition;
@@ -51,11 +49,96 @@ class PositionGenerator {
       return _generateBefore(nextPosition);
     }
 
-    if (previousPosition.compareTo(nextPosition) >= 0) {
-      throw InvalidPositionException.forOrder(previousPosition, nextPosition);
+    return _generateMidpoint(previousPosition, nextPosition);
+  }
+
+  /// Renvoie [count] positions distinctes et croissantes entre
+  /// [previousPosition] et [nextPosition], avec les mêmes bornes que
+  /// [generateBetween].
+  ///
+  /// Sert à redistribuer des éléments à égalité : deux appareils hors ligne
+  /// peuvent donner la même position à deux éléments, que l’id départage
+  /// (CLAUDE.md §7). Pour insérer un élément au milieu de cette suite, on
+  /// redonne à toute la suite, élément inséré compris, des positions prises
+  /// entre la position qui la précède et celle qui la suit, en gardant
+  /// l’ordre affiché.
+  ///
+  /// Les positions sont prises par dichotomie : la plus longue ne compte
+  /// qu’un caractère de plus tous les six doublements de [count] environ.
+  List<String> generateManyBetween({
+    String? previousPosition,
+    String? nextPosition,
+    required int count,
+  }) {
+    if (count < 0) {
+      // Erreur de programmation de l’appelant, pas une donnée reçue.
+      throw ArgumentError.value(count, 'count', 'doit être positif ou nul');
+    }
+    _validateNeighbors(previousPosition, nextPosition);
+
+    final List<String> positions = <String>[];
+    _addPositionsBetween(
+      positions: positions,
+      previousPosition: previousPosition,
+      nextPosition: nextPosition,
+      count: count,
+    );
+
+    return positions;
+  }
+
+  /// Ajoute à [positions], dans l’ordre, [count] positions entre deux
+  /// bornes : celle du milieu, puis la moitié des autres de chaque côté.
+  void _addPositionsBetween({
+    required List<String> positions,
+    required String? previousPosition,
+    required String? nextPosition,
+    required int count,
+  }) {
+    if (count == 0) {
+      return;
     }
 
-    return _generateMidpoint(previousPosition, nextPosition);
+    final String middlePosition = generateBetween(
+      previousPosition: previousPosition,
+      nextPosition: nextPosition,
+    );
+    final int countBefore = (count - 1) ~/ 2;
+    final int countAfter = count - 1 - countBefore;
+
+    _addPositionsBetween(
+      positions: positions,
+      previousPosition: previousPosition,
+      nextPosition: middlePosition,
+      count: countBefore,
+    );
+    positions.add(middlePosition);
+    _addPositionsBetween(
+      positions: positions,
+      previousPosition: middlePosition,
+      nextPosition: nextPosition,
+      count: countAfter,
+    );
+  }
+
+  void _validateNeighbors(String? previousPosition, String? nextPosition) {
+    if (previousPosition != null) {
+      _validate(previousPosition);
+    }
+    if (nextPosition != null) {
+      _validate(nextPosition);
+    }
+    if (previousPosition == null || nextPosition == null) {
+      return;
+    }
+
+    final int order = previousPosition.compareTo(nextPosition);
+    if (order == 0) {
+      throw InvalidPositionException.forEqualPositions(previousPosition);
+    }
+    if (order > 0) {
+      throw InvalidPositionException.forOrder(previousPosition, nextPosition);
+    }
   }
 
   void _validate(String position) {
