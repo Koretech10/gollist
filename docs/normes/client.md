@@ -55,7 +55,7 @@ lib/
 │   │   ├── factory/          # Dart pur : fabriques d’objets-valeurs (HlcFactory) ; un générateur de chaînes est un utilitaire
 │   │   ├── repository/       # interfaces des repositories, implémentées dans lib/repository/
 │   │   ├── value_object/     # Dart pur : objets-valeurs (Hlc)
-│   │   └── util/             # Dart pur : utilitaires, dont les règles de résolution (EntityResolver, FieldResolver, scénarios partagés)
+│   │   └── util/             # Dart pur : utilitaires, dont les règles de résolution (EntityResolver, FieldResolver, scénarios partagés) et la génération des positions (PositionGenerator)
 │   ├── shopping_list/        # listes, catégories, articles ; mêmes sous-dossiers, dont :
 │   │   └── util/             # Dart pur : grammaire F14, normalisation des désignations, détection et cumul des doublons F15
 │   ├── template/
