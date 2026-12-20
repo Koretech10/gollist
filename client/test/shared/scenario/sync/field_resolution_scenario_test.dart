@@ -29,8 +29,12 @@ void _playScenario(JsonScenario scenario) {
   );
 
   for (final JsonScenario operation in scenario.getObjectList('operations')) {
-    final Map<String, Object?>? currentFieldState =
-        fieldStates[_getFieldKey(operation)];
+    final String fieldKey = _getFieldKey(
+      entityType: operation.getString('entityType'),
+      entityId: operation.getString('entityId'),
+      field: operation.getString('field'),
+    );
+    final Map<String, Object?>? currentFieldState = fieldStates[fieldKey];
     if (currentFieldState == null) {
       fail('${operation.context} : champ absent de l’état initial.');
     }
@@ -41,7 +45,7 @@ void _playScenario(JsonScenario scenario) {
       incomingHlc: incomingHlc,
     );
     if (resolution == FieldResolution.apply) {
-      fieldStates[_getFieldKey(operation)] = <String, Object?>{
+      fieldStates[fieldKey] = <String, Object?>{
         'value': operation.getNullableScalar('value'),
         'hlc': incomingHlc.toString(),
       };
@@ -58,25 +62,34 @@ Map<String, Map<String, Object?>> _readFieldStates(
 ) {
   final Map<String, Map<String, Object?>> fieldStates =
       <String, Map<String, Object?>>{};
-  for (final JsonScenario fieldState in scenario.getObjectList(key)) {
-    final String fieldKey = _getFieldKey(fieldState);
-    if (fieldStates.containsKey(fieldKey)) {
-      fail('${fieldState.context} : champ déjà décrit.');
-    }
+  for (final JsonScenario entityState in scenario.getObjectList(key)) {
+    final Map<String, JsonScenario> fieldStatesByName = entityState
+        .getObjectsByName('fields');
+    for (final MapEntry<String, JsonScenario> fieldEntry
+        in fieldStatesByName.entries) {
+      final String fieldKey = _getFieldKey(
+        entityType: entityState.getString('entityType'),
+        entityId: entityState.getString('entityId'),
+        field: fieldEntry.key,
+      );
+      if (fieldStates.containsKey(fieldKey)) {
+        fail('${fieldEntry.value.context} : champ déjà décrit.');
+      }
 
-    fieldStates[fieldKey] = <String, Object?>{
-      'value': fieldState.getNullableScalar('value'),
-      'hlc': fieldState.getString('hlc'),
-    };
+      fieldStates[fieldKey] = <String, Object?>{
+        'value': fieldEntry.value.getNullableScalar('value'),
+        'hlc': fieldEntry.value.getString('hlc'),
+      };
+    }
   }
 
   return fieldStates;
 }
 
-String _getFieldKey(JsonScenario fieldState) {
-  final String entityType = fieldState.getString('entityType');
-  final String entityId = fieldState.getString('entityId');
-  final String field = fieldState.getString('field');
-
+String _getFieldKey({
+  required String entityType,
+  required String entityId,
+  required String field,
+}) {
   return '$entityType $entityId $field';
 }

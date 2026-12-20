@@ -55,10 +55,13 @@ L’état initial de quelques champs, puis les opérations, dans l’ordre où e
         {
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
-            "field": "label",
-            "value": "2 L lait",
-            "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
-            "author": "alice"
+            "fields": {
+                "label": {
+                    "value": "2 L lait",
+                    "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            }
         }
     ],
     "operations": [
@@ -85,10 +88,13 @@ L’état initial de quelques champs, puis les opérations, dans l’ordre où e
         {
             "entityType": "Item",
             "entityId": "01JFZ9B0000000000000000001",
-            "field": "label",
-            "value": "1 pack lait",
-            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
-            "author": "bob"
+            "fields": {
+                "label": {
+                    "value": "1 pack lait",
+                    "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+                    "author": "bob"
+                }
+            }
         }
     ],
     "expectedNotifications": [
@@ -101,6 +107,6 @@ L’état initial de quelques champs, puis les opérations, dans l’ordre où e
 }
 ```
 
-- `initialState`, `expectedState` : un objet par champ, décrit une seule fois : l’entité (`entityType`, `entityId`), le nom du champ (`field`), sa valeur (`value` : texte, booléen, nombre ou `null`), le HLC de cette valeur (`hlc`) et l’utilisateur qui l’a écrite (`author`). L’état attendu décrit les mêmes champs que l’état initial.
-- `operations` : les modifications, dans leur ordre d’arrivée, avec les mêmes clés : `value`, `hlc` et `author` sont la nouvelle valeur, son HLC et son auteur. `previousHlc` est le HLC de la valeur qu’elle remplaçait sur l’appareil de son auteur : égal au HLC détenu, l’auteur avait reçu la valeur qu’il modifie ; différent, les deux modifications sont concurrentes. Une opération ne vise qu’un champ de l’état initial. Le serveur ignore une opération déjà reçue, reconnue à son HLC comme il le ferait à son `id` ; pour l’état, le `FieldResolver` la laisse sans effet.
+- `initialState`, `expectedState` : un objet par entité (`entityType`, `entityId`), décrite une seule fois, avec ses champs (`fields`), rangés par nom. Chaque champ donne sa valeur (`value` : texte, booléen, nombre ou `null`), le HLC de cette valeur (`hlc`) et l’utilisateur qui l’a écrite (`author`). L’état attendu décrit les mêmes champs que l’état initial.
+- `operations` : les modifications, dans leur ordre d’arrivée : l’entité (`entityType`, `entityId`) et le champ (`field`) modifiés, la nouvelle valeur (`value`), son HLC (`hlc`) et son auteur (`author`). `previousHlc` est le HLC de la valeur qu’elle remplaçait sur l’appareil de son auteur : égal au HLC détenu, l’auteur avait reçu la valeur qu’il modifie ; différent, les deux modifications sont concurrentes. Une opération ne vise qu’un champ de l’état initial. Le serveur ignore une opération déjà reçue, reconnue à son HLC comme il le ferait à son `id` ; pour l’état, le `FieldResolver` la laisse sans effet.
 - `expectedNotifications` : les notifications d’écrasement, dans l’ordre où elles sont créées, `[]` s’il n’y en a aucune. Chacune nomme son destinataire (`recipient`), l’auteur de l’écriture écrasée, puis le HLC de l’écriture écrasée (`overwrittenHlc`) et celui de l’écriture gagnante (`winningHlc`). Une écriture n’est écrasée que si les deux modifications sont concurrentes, d’auteurs différents et de valeurs différentes : deux personnes qui cochent le même article ne déclenchent rien.

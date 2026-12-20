@@ -42,7 +42,11 @@ class FieldResolutionScenarioTest extends TestCase
         $notifications = [];
 
         foreach ($scenario->getObjectList('operations') as $operation) {
-            $fieldKey = self::getFieldKey($operation);
+            $fieldKey = self::getFieldKey(
+                $operation->getString('entityType'),
+                $operation->getString('entityId'),
+                $operation->getString('field'),
+            );
             if (!\array_key_exists($fieldKey, $fieldWrites)) {
                 self::fail(\sprintf('%s : champ absent de l’état initial.', $operation->getContext()));
             }
@@ -93,13 +97,19 @@ class FieldResolutionScenarioTest extends TestCase
     private static function readFieldWrites(JsonScenario $scenario, string $key): array
     {
         $fieldWrites = [];
-        foreach ($scenario->getObjectList($key) as $fieldState) {
-            $fieldKey = self::getFieldKey($fieldState);
-            if (\array_key_exists($fieldKey, $fieldWrites)) {
-                self::fail(\sprintf('%s : champ déjà décrit.', $fieldState->getContext()));
-            }
+        foreach ($scenario->getObjectList($key) as $entityState) {
+            foreach ($entityState->getObjectsByName('fields') as $field => $fieldState) {
+                $fieldKey = self::getFieldKey(
+                    $entityState->getString('entityType'),
+                    $entityState->getString('entityId'),
+                    $field,
+                );
+                if (\array_key_exists($fieldKey, $fieldWrites)) {
+                    self::fail(\sprintf('%s : champ déjà décrit.', $fieldState->getContext()));
+                }
 
-            $fieldWrites[$fieldKey] = self::createFieldWrite($fieldState);
+                $fieldWrites[$fieldKey] = self::createFieldWrite($fieldState);
+            }
         }
 
         return $fieldWrites;
@@ -166,13 +176,8 @@ class FieldResolutionScenarioTest extends TestCase
         return $expectedNotifications;
     }
 
-    private static function getFieldKey(JsonScenario $fieldState): string
+    private static function getFieldKey(string $entityType, string $entityId, string $field): string
     {
-        return \sprintf(
-            '%s %s %s',
-            $fieldState->getString('entityType'),
-            $fieldState->getString('entityId'),
-            $fieldState->getString('field'),
-        );
+        return \sprintf('%s %s %s', $entityType, $entityId, $field);
     }
 }
