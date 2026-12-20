@@ -84,7 +84,7 @@ Le relecteur est développeur PHP. Le code, surtout côté Dart, doit se compren
 - **Atomicité côté client** : l’écriture dans la base locale et l’ajout de l’opération à la file se font dans **la même transaction**. La file d’opérations ne doit jamais être perdue, y compris lors d’une migration de schéma local.
 - **Suppression** : toujours par pierre tombale (`deletedAt`) sur les entités synchronisées. Seule la purge à 90 jours supprime physiquement.
 - **Format du protocole** : les valeurs échangées reprennent les noms du cahier des charges (`entityType: "Item"`, `field: "isChecked"`). Les valeurs sérialisées sont déclarées explicitement des deux côtés, jamais déduites d’un nom de classe ou d’enum.
-- **Règles de résolution dupliquées** (Dart pour l’affichage, PHP qui fait foi) : elles ne divergent jamais. Toute modification passe d’abord par `shared/scenarios/sync/`, puis par les deux implémentations, dans le même commit.
+- **Règles de résolution dupliquées** (Dart pour l’affichage, PHP qui fait foi) : elles ne divergent jamais. Toute modification passe d’abord par `shared/scenarios/sync/`, puis par les deux implémentations, dans le même commit. La détection des écrasements n’existe qu’en PHP (`CLAUDE.md` §7).
 
 ---
 
@@ -100,5 +100,5 @@ Le relecteur est développeur PHP. Le code, surtout côté Dart, doit se compren
 ### 3.2 Scénarios partagés (`shared/scenarios/`)
 
 - Un fichier JSON par scénario, rangé par domaine puis par famille (`sync/hlc/`…). Le format de chaque famille est décrit dans `shared/scenarios/README.md`. Un scénario de résolution donne l’état initial, les opérations par appareil avec leur ordre d’arrivée, l’état final attendu et les notifications d’écrasement attendues.
-- Exécutés par PHPUnit **et** par `flutter test` : une même entrée doit produire le même résultat des deux côtés. Les tests qui les jouent sont rangés à part, dans `server/tests/Shared/Scenario/` et `client/test/shared/scenario/` (`server.md` §13, `client.md` §9).
+- Exécutés par PHPUnit **et** par `flutter test` : une même entrée doit produire le même résultat des deux côtés. Exception : les notifications d’écrasement attendues ne sont vérifiées que par PHPUnit, puisque seul le serveur les détecte. Les tests qui les jouent sont rangés à part, dans `server/tests/Shared/Scenario/` et `client/test/shared/scenario/` (`server.md` §13, `client.md` §9).
 - Couvrent au minimum chaque ligne du tableau « Règles de résolution automatique » du cahier des charges, la synchronisation d’une fusion d’articles (modification du libellé conservé et suppression de l’autre, face à des modifications concurrentes) et les cas de notification. La détection et le cumul des doublons, exécutés uniquement en Dart, ont leurs propres tests côté client.
