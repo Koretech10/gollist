@@ -58,6 +58,7 @@ En dehors du domaine :
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
 | `src/Console/Command/<Domaine>/` | Commandes console |
+| `src/Migrations/` | Migrations Doctrine (§11) |
 
 Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interface pour ses repositories : les tests PHP utilisent la base de test plutôt que des implémentations factices, et les services purs du moteur de synchronisation ne lisent pas la base.
 
@@ -187,3 +188,4 @@ Nommage des bus injectés :
 - Assertions statiques : `self::assertSame()`.
 - Jeux de données par `#[DataProvider]`.
 - Contrairement à l’usage courant, les handlers du domaine `Sync` sont testés : ils portent le cœur du produit.
+- La base de test est migrée par `make server-check`, puis chaque test s’exécute dans une transaction annulée à sa fin (`dama/doctrine-test-bundle`) : un test crée ses propres données et n’en laisse aucune.
