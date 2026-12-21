@@ -16,7 +16,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 - Fonctions natives préfixées d’un antislash : `\sprintf()`, `\array_map()`, `\str_starts_with()`.
 - Chaînes composées par `\sprintf()`, jamais par concaténation avec `.` : `\sprintf('%s-%s', $prefix, $deviceId)`, pas `$prefix.'-'.$deviceId`.
 - Virgule finale sur toutes les listes multi-lignes (arguments, paramètres, tableaux).
-- Promotion de propriétés dans les constructeurs ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
+- Promotion de propriétés dans les constructeurs, sauf dans les entités (§4) ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
 - Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
 - Constantes typées : `public const int MAX_COUNTER = 9999;` (`Hlc`).
 - `match` plutôt que `switch`.
@@ -87,7 +87,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
   #[GeneratedValue(strategy: 'NONE')]
   private string $id;
   ```
-- Propriétés `private`, champs obligatoires passés au **constructeur** ; setters `void`.
+- Propriétés `private`, déclarées **hors du constructeur** avec leurs attributs de mapping, jamais promues ; champs obligatoires passés au **constructeur**, qui les affecte ; setters `void`.
 - Booléens : getter `isXxx()`.
 - Enums mappés avec `#[Column(enumType: Xxx::class)]`.
 - Méthodes métier dérivées autorisées dans l’entité (`isDeleted()`).
@@ -106,8 +106,11 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 - Tout est **synchrone** : pas de transport asynchrone ni de worker (cible : 1 vCPU, 1 Go de RAM).
 - Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé. L’auteur y est passé explicitement depuis l’utilisateur authentifié.
 - Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, déclaré par l’option `input` de l’opération : API Platform le désérialise et le valide avant d’appeler le *processor*.
+- Une commande porte aussi ses propres contraintes, quelle que soit son origine (*processor*, console) : `#[NotBlank]` sur chaque chaîne obligatoire, contraintes de classe pour ce qui dépend de la base (`#[UniqueEntity(entityClass: …)]` pour un identifiant déjà utilisé). Le middleware `validation` de `command.bus` les vérifie avant le handler et lève `ValidationFailedException` : le handler ne refait pas ces vérifications.
 - Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
 - La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
+
+Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger ne nomme pas son bus par défaut : `config/services.yaml` déclare l’alias de `$commandBus`.
 
 Nommage des bus injectés :
 
@@ -177,6 +180,8 @@ Nommage des bus injectés :
 ## 12. Console et journaux
 
 - Commande console : `src/Console/Command/<Domaine>/XConsoleCommand.php`, `#[AsCommand(name: 'app:<domaine>:<action>', description: '…')]`, `SymfonyStyle`, `return Command::SUCCESS`. Elle dispatche des commandes Messenger ; la logique est dans les handlers (ex. `app:sync:purge` pour la purge à 90 jours).
+- Commande *invokable* : une classe `readonly` qui n’étend pas `Command`, dont la méthode `__invoke()` reçoit ses entrées par les attributs de la console (`#[Argument]`, `#[Option]`, `#[Ask]` pour demander une valeur absente). Pas de `configure()` ni d’`execute()`. Une question qui n’est pas un argument, comme un mot de passe qui ne doit pas rester dans l’historique du shell, passe par le `QuestionHelper` : `Question` masquée (`setHidden()`, `setHiddenFallback(false)`), validée par `setConstraints()` ou `setValidator()`.
+- Pas de `try`/`catch` dans une commande console : une exception levée est affichée par la console, avec un code de sortie d’échec.
 - Journaux par Monolog vers la sortie d’erreur du conteneur, en français. Aucun envoi vers un service extérieur.
 
 ## 13. Tests
