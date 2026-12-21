@@ -31,7 +31,7 @@ readonly class AuthenticationProblemResponder implements AuthenticationEntryPoin
 
     /**
      * Connexion ou jeton de session refusés. Seuls nos propres refus (jeton
-     * inconnu ou révoqué, compte désactivé) portent un message pour
+     * inconnu, révoqué ou expiré, compte désactivé) portent un message pour
      * le client ; les autres viennent d’identifiants incorrects.
      */
     public function onAuthenticationFailure(Request $request, AuthenticationException $exception): Response
