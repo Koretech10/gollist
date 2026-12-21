@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../schema.json
+# Écritures par commandes (docs/normes/server.md §6) : tout est synchrone,
+# sans transport ni worker. Une commande sans routage est traitée sur-le-champ.
+messenger:
+    default_bus: command.bus
+    buses:
+        command.bus:
+            middleware:
+                # Chaque commande est validée par ses contraintes avant d’être
+                # traitée : une commande invalide lève ValidationFailedException.
+                - validation
+                # Chaque commande s’exécute dans une transaction, validée
+                # (flush puis commit) si son handler se termine sans erreur.
+                - doctrine_transaction

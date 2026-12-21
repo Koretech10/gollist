@@ -87,13 +87,13 @@ Une commande n’est ajoutée au `Makefile`, aux hooks et à ce paragraphe que d
 |---|---|
 | `make help` | Liste les commandes disponibles (commande par défaut de `make`). |
 | `make doctor` | Vérifie le poste de développement : outils, versions et réglages, avec pour chaque manque la commande à lancer ou la section de `docs/installation-poste-dev.md` à suivre. Lançable sans `make` : `bash scripts/doctor.sh`. |
-| `make up` | Installe les dépendances PHP si `composer.json` ou `composer.lock` a changé (Composer tourne dans un conteneur jetable, avec l’utilisateur du poste), puis construit et démarre les conteneurs (`php`, `database`) et attend qu’ils soient prêts. Le serveur répond sur `https://localhost`. Le conteneur `php` n’installe jamais rien lui-même. |
+| `make up` | Installe les dépendances PHP si `composer.json` ou `composer.lock` a changé (Composer tourne dans un conteneur jetable, avec l’utilisateur du poste), puis construit et démarre les conteneurs (`php`, `database`), attend qu’ils soient prêts et applique les migrations à la base. Le serveur répond sur `https://localhost`. Le conteneur `php` n’installe jamais rien lui-même. |
 | `make down` | Arrête les conteneurs. Les données de la base sont conservées. |
 | `make editorconfig-check` | Vérifie que tous les fichiers du dépôt respectent `.editorconfig` (indentation, fins de ligne, encodage, saut de ligne final, espaces en fin de ligne), avec editorconfig-checker dans un conteneur jetable. Les fichiers dont un outil impose le format (`pubspec.lock`, `LICENSE`, coquilles `android/` et `web/`…) sont exclus dans `.editorconfig-checker.json`. Lancé par le hook pre-commit à chaque commit. |
 | `make check` | Vérifie tout le dépôt : `make editorconfig-check`, `make server-check` puis `make client-check`. Les scénarios partagés (`shared/scenarios/`) sont joués des deux côtés. Lancé par le hook pre-push avant chaque push. |
 | `make hooks` | Active les hooks pre-commit et pre-push du dépôt (`git config core.hooksPath .githooks`). À lancer une fois après le clonage. |
 | `make server-lint` | Vérifie le serveur sans les tests, dans un conteneur jetable et sans la base : style (PHP-CS-Fixer), analyse statique (PHPStan niveau max). Lancé par le hook pre-commit quand un commit touche `server/`. |
-| `make server-check` | Vérifie le serveur, dans un conteneur jetable : `make server-lint`, puis tests (PHPUnit, sur la base de test créée au besoin). |
+| `make server-check` | Vérifie le serveur, dans un conteneur jetable : `make server-lint`, puis tests (PHPUnit, sur la base de test créée et migrée au besoin). |
 | `make server-fix` | Corrige le style du serveur (PHP-CS-Fixer). |
 | `make client-lint` | Vérifie le client sans les tests, avec le Flutter du poste : format (`dart format`), analyse statique (`flutter analyze --fatal-infos`). Lancé par le hook pre-commit quand un commit touche `client/`. |
 | `make client-check` | Vérifie le client : `make client-lint`, puis tests (`flutter test`). |

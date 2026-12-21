@@ -16,9 +16,9 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 - Fonctions natives préfixées d’un antislash : `\sprintf()`, `\array_map()`, `\str_starts_with()`.
 - Chaînes composées par `\sprintf()`, jamais par concaténation avec `.` : `\sprintf('%s-%s', $prefix, $deviceId)`, pas `$prefix.'-'.$deviceId`.
 - Virgule finale sur toutes les listes multi-lignes (arguments, paramètres, tableaux).
-- Promotion de propriétés dans les constructeurs ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
+- Promotion de propriétés dans les constructeurs, sauf dans les entités (§4) ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
 - Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
-- Constantes typées : `public const string ROLE_ADMIN = 'ROLE_ADMIN';`.
+- Constantes typées : `public const int MAX_COUNTER = 9999;` (`Hlc`).
 - `match` plutôt que `switch`.
 - Pas de *property hooks* (`public int $foo { get => …; }`) : une valeur calculée s’obtient par une méthode (`getFoo()`).
 - Tableaux typés en PHPDoc (`list<Operation>`, `array<string, mixed>`, `array{…}`). Un *array shape* réutilisé (lot d’opérations, instantané…) est déclaré **une seule fois** en `@phpstan-type`, puis importé avec `@phpstan-import-type`.
@@ -58,6 +58,7 @@ En dehors du domaine :
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
 | `src/Console/Command/<Domaine>/` | Commandes console |
+| `src/Migrations/` | Migrations Doctrine (§11) |
 
 Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interface pour ses repositories : les tests PHP utilisent la base de test plutôt que des implémentations factices, et les services purs du moteur de synchronisation ne lisent pas la base.
 
@@ -79,14 +80,14 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 
 - Mapping par **attributs importés individuellement** (`use Doctrine\ORM\Mapping\Column;` → `#[Column]`), sans préfixe `ORM\`.
 - Table nommée explicitement en snake_case (`shopping_list`, `template_category`). `user` est réservé dans PostgreSQL : la table s’appelle `app_user`.
-- Identifiant **ULID** fourni par le client, stocké en `string(26)` :
+- Identifiant **ULID** stocké en `string(26)` : fourni par le client pour les entités synchronisées, généré par le serveur pour les autres (`User`) :
   ```php
   #[Id]
   #[Column(length: 26)]
   #[GeneratedValue(strategy: 'NONE')]
   private string $id;
   ```
-- Propriétés `private`, champs obligatoires passés au **constructeur** ; setters `void`.
+- Propriétés `private`, déclarées **hors du constructeur** avec leurs attributs de mapping, jamais promues ; champs obligatoires passés au **constructeur**, qui les affecte ; setters `void`.
 - Booléens : getter `isXxx()`.
 - Enums mappés avec `#[Column(enumType: Xxx::class)]`.
 - Méthodes métier dérivées autorisées dans l’entité (`isDeleted()`).
@@ -96,7 +97,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 
 ## 5. Enums
 
-- Toujours *backed*, par une valeur scalaire : `string` ou `int`, les seuls types que PHP accepte. Cas en `UPPER_SNAKE_CASE` ; valeurs `string` en `lower_snake_case`, sauf quand la valeur fait partie du protocole (`commun.md` §2) : elle reprend alors exactement la valeur du protocole.
+- Toujours *backed*, par une valeur scalaire : `string` ou `int`, les seuls types que PHP accepte. Cas en `UPPER_SNAKE_CASE`. La valeur n’a pas de format imposé : elle dépend de ce qu’elle représente (une valeur du protocole, `commun.md` §2, reprend exactement celle du protocole ; un rôle, le format `ROLE_*` qu’exige Symfony).
 - Libellé éventuel porté par l’enum (`label(): string`, en français) via `match`.
 
 ## 6. Commandes et handlers (Messenger)
@@ -105,8 +106,11 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 - Tout est **synchrone** : pas de transport asynchrone ni de worker (cible : 1 vCPU, 1 Go de RAM).
 - Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé. L’auteur y est passé explicitement depuis l’utilisateur authentifié.
 - Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, déclaré par l’option `input` de l’opération : API Platform le désérialise et le valide avant d’appeler le *processor*.
+- Une commande porte aussi ses propres contraintes, quelle que soit son origine (*processor*, console) : `#[NotBlank]` sur chaque chaîne obligatoire, contraintes de classe pour ce qui dépend de la base (`#[UniqueEntity(entityClass: …)]` pour un identifiant déjà utilisé). Le middleware `validation` de `command.bus` les vérifie avant le handler et lève `ValidationFailedException` : le handler ne refait pas ces vérifications.
 - Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
 - La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
+
+Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger ne nomme pas son bus par défaut : `config/services.yaml` déclare l’alias de `$commandBus`.
 
 Nommage des bus injectés :
 
@@ -176,6 +180,8 @@ Nommage des bus injectés :
 ## 12. Console et journaux
 
 - Commande console : `src/Console/Command/<Domaine>/XConsoleCommand.php`, `#[AsCommand(name: 'app:<domaine>:<action>', description: '…')]`, `SymfonyStyle`, `return Command::SUCCESS`. Elle dispatche des commandes Messenger ; la logique est dans les handlers (ex. `app:sync:purge` pour la purge à 90 jours).
+- Commande *invokable* : une classe `readonly` qui n’étend pas `Command`, dont la méthode `__invoke()` reçoit ses entrées par les attributs de la console (`#[Argument]`, `#[Option]`, `#[Ask]` pour demander une valeur absente). Pas de `configure()` ni d’`execute()`. Une question qui n’est pas un argument, comme un mot de passe qui ne doit pas rester dans l’historique du shell, passe par le `QuestionHelper` : `Question` masquée (`setHidden()`, `setHiddenFallback(false)`), validée par `setConstraints()` ou `setValidator()`.
+- Pas de `try`/`catch` dans une commande console : une exception levée est affichée par la console, avec un code de sortie d’échec.
 - Journaux par Monolog vers la sortie d’erreur du conteneur, en français. Aucun envoi vers un service extérieur.
 
 ## 13. Tests
@@ -187,3 +193,4 @@ Nommage des bus injectés :
 - Assertions statiques : `self::assertSame()`.
 - Jeux de données par `#[DataProvider]`.
 - Contrairement à l’usage courant, les handlers du domaine `Sync` sont testés : ils portent le cœur du produit.
+- La base de test est migrée par `make server-check`, puis chaque test s’exécute dans une transaction annulée à sa fin (`dama/doctrine-test-bundle`) : un test crée ses propres données et n’en laisse aucune.

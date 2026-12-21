@@ -40,5 +40,7 @@
     </source>
 
     <extensions>
+        <!-- Chaque test s’exécute dans une transaction annulée à sa fin : la base de test reste vide. -->
+        <bootstrap class="DAMA\DoctrineTestBundle\PHPUnit\PHPUnitExtension" />
     </extensions>
 </phpunit>

@@ -46,13 +46,15 @@ SERVER_LINTERS = vendor/bin/php-cs-fixer check --config=config/checkers/php-cs-f
 	&& bin/console cache:warmup --quiet \
 	&& vendor/bin/phpstan analyse --configuration=config/checkers/phpstan.neon --no-progress --memory-limit=512M
 
-# Les linters, puis les tests sur la base de test, créée au besoin.
+# Les linters, puis les tests sur la base de test, créée et migrée au besoin.
 SERVER_CHECKS = $(SERVER_LINTERS) \
 	&& bin/console doctrine:database:create --env=test --if-not-exists --quiet \
+	&& bin/console doctrine:migrations:migrate --env=test --no-interaction --allow-no-migration --quiet \
 	&& vendor/bin/phpunit --configuration=config/checkers/phpunit.xml
 
-up: server/vendor/autoload.php ## Installe les dépendances PHP, construit et démarre les conteneurs
+up: server/vendor/autoload.php ## Installe les dépendances PHP, démarre les conteneurs, migre la base
 	@$(DOCKER_COMPOSE) up --build --wait
+	@$(DOCKER_COMPOSE) exec php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
 
 # Réinstalle les dépendances quand composer.json ou composer.lock change.
 server/vendor/autoload.php: server/composer.json server/composer.lock

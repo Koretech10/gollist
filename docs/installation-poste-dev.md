@@ -490,7 +490,7 @@ Les ports 80 et 443 du poste doivent être libres : arrêtez tout serveur web lo
 make up
 ```
 
-Au premier lancement, la commande construit l’image du serveur et installe les dépendances PHP : comptez quelques minutes. Elle rend la main quand les conteneurs sont prêts. Vérification :
+Au premier lancement, la commande construit l’image du serveur et installe les dépendances PHP : comptez quelques minutes. Elle rend la main quand les conteneurs sont prêts et que la base est à jour de ses migrations. Vérification :
 
 ```bash
 curl -k https://localhost/api/health
