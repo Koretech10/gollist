@@ -17,15 +17,4 @@ class UserRepository extends ServiceEntityRepository
     {
         parent::__construct($registry, User::class);
     }
-
-    public function findOneByUsername(string $username): ?User
-    {
-        /** @var ?User */
-        return $this->createQueryBuilder('user')
-            ->andWhere('user.username = :username')
-            ->setParameter('username', $username)
-            ->getQuery()
-            ->getOneOrNullResult()
-        ;
-    }
 }

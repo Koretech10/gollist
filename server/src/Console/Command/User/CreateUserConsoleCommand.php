@@ -6,7 +6,6 @@ namespace App\Console\Command\User;
 
 use App\Domain\User\Command\CreateUserCommand;
 use App\Domain\User\Enum\UserRole;
-use App\Domain\User\Exception\UsernameAlreadyUsedException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -14,7 +13,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 #[AsCommand(name: 'app:user:create', description: 'Crée un compte, administrateur avec --admin')]
@@ -47,11 +45,6 @@ class CreateUserConsoleCommand extends Command
 
         $username = $this->readRequiredText($input->getArgument('username'));
         $name = $this->readRequiredText($input->getArgument('name'));
-        if ('' === $username || '' === $name) {
-            $io->error('L’identifiant et le nom ne peuvent pas être vides.');
-
-            return Command::INVALID;
-        }
 
         $plainPassword = $this->askPassword($io);
         if (null === $plainPassword) {
@@ -62,22 +55,12 @@ class CreateUserConsoleCommand extends Command
 
         $role = true === $input->getOption('admin') ? UserRole::ROLE_ADMIN : UserRole::ROLE_USER;
 
-        try {
-            $this->commandBus->dispatch(new CreateUserCommand(
-                username: $username,
-                name: $name,
-                plainPassword: $plainPassword,
-                role: $role,
-            ));
-        } catch (HandlerFailedException $handlerFailedException) {
-            $usernameAlreadyUsedExceptions = $handlerFailedException->getWrappedExceptions(UsernameAlreadyUsedException::class);
-            if ([] === $usernameAlreadyUsedExceptions) {
-                throw $handlerFailedException;
-            }
-            $io->error(\array_values($usernameAlreadyUsedExceptions)[0]->getMessage());
-
-            return Command::FAILURE;
-        }
+        $this->commandBus->dispatch(new CreateUserCommand(
+            username: $username,
+            name: $name,
+            plainPassword: $plainPassword,
+            role: $role,
+        ));
 
         $io->success(\sprintf(
             'Compte « %s » créé%s.',

@@ -6,6 +6,9 @@ messenger:
     buses:
         command.bus:
             middleware:
+                # Chaque commande est validée par ses contraintes avant d’être
+                # traitée : une commande invalide lève ValidationFailedException.
+                - validation
                 # Chaque commande s’exécute dans une transaction, validée
                 # (flush puis commit) si son handler se termine sans erreur.
                 - doctrine_transaction
