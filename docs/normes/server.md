@@ -39,7 +39,7 @@ Domaines : `Core` (transversal et technique : santé du serveur, horloge, ULID�
 | `Entity/` | Entités Doctrine |
 | `Enum/` | Enums PHP *backed* |
 | `Command/` + `CommandHandler/` | Écritures (bus `command.bus`) |
-| `Query/` + `QueryHandler/` | Lectures complexes (bus `query.bus`), si besoin |
+| `Query/` + `QueryHandler/` | Lectures dont le résultat n’est pas une entité (bus `query.bus`, §6) |
 | `ApiResource/` | Ressources API Platform qui ne sont pas des entités (`Health`, `Snapshot`) |
 | `DTO/` | Objets d’entrée de l’API (`input` d’une opération) |
 | `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
@@ -100,7 +100,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 - Toujours *backed*, par une valeur scalaire : `string` ou `int`, les seuls types que PHP accepte. Cas en `UPPER_SNAKE_CASE`. La valeur n’a pas de format imposé : elle dépend de ce qu’elle représente (une valeur du protocole, `commun.md` §2, reprend exactement celle du protocole ; un rôle, le format `ROLE_*` qu’exige Symfony).
 - Libellé éventuel porté par l’enum (`label(): string`, en français) via `match`.
 
-## 6. Commandes et handlers (Messenger)
+## 6. Commandes, queries et handlers (Messenger)
 
 - Les écritures passent **toujours** par une commande dispatchée sur `command.bus` : un *processor* d’API Platform ne persiste jamais directement, et le *processor* Doctrine par défaut n’est jamais utilisé.
 - Tout est **synchrone** : pas de transport asynchrone ni de worker (cible : 1 vCPU, 1 Go de RAM).
@@ -108,6 +108,11 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 - Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, déclaré par l’option `input` de l’opération : API Platform le désérialise et le valide avant d’appeler le *processor*.
 - Une commande porte aussi ses propres contraintes, quelle que soit son origine (*processor*, console) : `#[NotBlank]` sur chaque chaîne obligatoire, contraintes de classe pour ce qui dépend de la base (`#[UniqueEntity(entityClass: …)]` pour un identifiant déjà utilisé). Le middleware `validation` de `command.bus` les vérifie avant le handler et lève `ValidationFailedException` : le handler ne refait pas ces vérifications.
 - Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
+- **CQRS** : une écriture est une commande, une lecture une query, jamais les deux à la fois.
+  - Une **commande** exprime l’intention de modifier l’état, nommée par un verbe à l’impératif (`CreateUserCommand`). Elle est dispatchée sur `command.bus` et traitée par un seul handler. Ce *CommandHandler* modifie l’état et ne renvoie **rien** : `__invoke()` renvoie `void`, et un échec se signale par une exception. Une valeur dont l’appelant a besoin ensuite (identifiant, jeton de session) est générée par l’appelant et passée dans la commande, comme les ULID générés par le client ; s’il lui faut d’autres données, il les relit ensuite (repository ou query).
+  - Une **query** demande une donnée, nommée `Get…Query` (§3). Elle est dispatchée sur `query.bus` et traitée par un seul handler. Ce *QueryHandler* renvoie le résultat de sa lecture et ne modifie **rien** : la rejouer ne change pas l’état.
+  - Une query sert dès que le résultat **n’est pas une entité** : DTO, agrégat, compteur, données assemblées ou calculées. Une entité renvoyée telle quelle se lit par son repository (`getByX()`, `findOneByX()`), sans query. Les deux ne s’opposent pas : un *QueryHandler* lit souvent par un repository, qui porte la requête Doctrine, puis met le résultat en forme.
+  - Une entité lue hors d’une commande (*provider*, *QueryHandler*) n’est jamais modifiée ni persistée : toute écriture passe par une commande.
 - La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
 
 Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger ne nomme pas son bus par défaut : `config/services.yaml` déclare l’alias de `$commandBus`.
