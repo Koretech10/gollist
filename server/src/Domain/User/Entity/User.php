@@ -18,23 +18,38 @@ use Symfony\Component\Security\Core\User\UserInterface;
 #[Table(name: 'app_user')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    #[Id]
+    #[Column(length: 26)]
+    #[GeneratedValue(strategy: 'NONE')]
+    private string $id;
+
+    #[Column(length: 180, unique: true)]
+    private string $username;
+
+    #[Column(length: 255)]
+    private string $name;
+
+    #[Column(length: 255)]
+    private string $passwordHash;
+
+    #[Column(length: 20, enumType: UserRole::class)]
+    private UserRole $role;
+
     #[Column]
     private bool $isActive = true;
 
     public function __construct(
-        #[Id]
-        #[Column(length: 26)]
-        #[GeneratedValue(strategy: 'NONE')]
-        private string $id,
-        #[Column(length: 180, unique: true)]
-        private string $username,
-        #[Column(length: 255)]
-        private string $name,
-        #[Column(length: 255)]
-        private string $passwordHash,
-        #[Column(length: 20, enumType: UserRole::class)]
-        private UserRole $role,
+        string $id,
+        string $username,
+        string $name,
+        string $passwordHash,
+        UserRole $role,
     ) {
+        $this->id = $id;
+        $this->username = $username;
+        $this->name = $name;
+        $this->passwordHash = $passwordHash;
+        $this->role = $role;
     }
 
     public function getId(): string
