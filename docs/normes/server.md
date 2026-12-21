@@ -97,7 +97,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 
 ## 5. Enums
 
-- Toujours *backed*, par une valeur scalaire : `string` ou `int`, les seuls types que PHP accepte. Cas en `UPPER_SNAKE_CASE` ; valeurs `string` en `lower_snake_case`, sauf quand la valeur fait partie du protocole (`commun.md` §2) : elle reprend alors exactement la valeur du protocole.
+- Toujours *backed*, par une valeur scalaire : `string` ou `int`, les seuls types que PHP accepte. Cas en `UPPER_SNAKE_CASE`. La valeur n’a pas de format imposé : elle dépend de ce qu’elle représente (une valeur du protocole, `commun.md` §2, reprend exactement celle du protocole ; un rôle, le format `ROLE_*` qu’exige Symfony).
 - Libellé éventuel porté par l’enum (`label(): string`, en français) via `match`.
 
 ## 6. Commandes et handlers (Messenger)
