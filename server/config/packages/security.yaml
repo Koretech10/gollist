@@ -21,7 +21,15 @@ security:
             security: false
         main:
             lazy: true
+            stateless: true
             provider: app_user_provider
+            user_checker: App\Security\UserChecker
+            # Connexion par identifiant et mot de passe : le pare-feu les vérifie
+            # sur la route api.user.log_in (config/routes.yaml), sans contrôleur.
+            json_login:
+                check_path: api.user.log_in
+                success_handler: App\Security\LogInSuccessHandler
+                failure_handler: App\Security\AuthenticationProblemResponder
 
 when@test:
     security:

@@ -104,7 +104,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 
 - Les écritures passent **toujours** par une commande dispatchée sur `command.bus` : un *processor* d’API Platform ne persiste jamais directement, et le *processor* Doctrine par défaut n’est jamais utilisé.
 - Tout est **synchrone** : pas de transport asynchrone ni de worker (cible : 1 vCPU, 1 Go de RAM).
-- Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé. L’auteur y est passé explicitement depuis l’utilisateur authentifié.
+- Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé (ou par une commande console, un gestionnaire du pare-feu). L’auteur y est passé explicitement depuis l’utilisateur authentifié.
 - Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, déclaré par l’option `input` de l’opération : API Platform le désérialise et le valide avant d’appeler le *processor*.
 - Une commande porte aussi ses propres contraintes, quelle que soit son origine (*processor*, console) : `#[NotBlank]` sur chaque chaîne obligatoire, contraintes de classe pour ce qui dépend de la base (`#[UniqueEntity(entityClass: …)]` pour un identifiant déjà utilisé). Le middleware `validation` de `command.bus` les vérifie avant le handler et lève `ValidationFailedException` : le handler ne refait pas ces vérifications.
 - Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
@@ -145,7 +145,7 @@ Nommage des bus injectés :
 
 ## 8. API (API Platform)
 
-- Toute l’API passe par **API Platform** ; aucun contrôleur Symfony.
+- Toute l’API passe par **API Platform** ; aucun contrôleur Symfony. Seule exception, la connexion (`POST /api/login`) : l’authentificateur `json_login` du pare-feu l’intercepte sur une route sans contrôleur (`config/routes.yaml`), et `LogInSuccessHandler` ouvre la session.
 - Une ressource se déclare de deux façons :
   - par les **attributs API Platform sur l’entité** Doctrine, quand l’API expose l’entité telle quelle ;
   - par une **classe dédiée** du dossier `ApiResource/` du domaine, servie par un *provider* de `ApiProvider/` (et un *processor* de `ApiProcessor/` pour les écritures), quand ce qu’expose l’API n’est pas une entité (instantané, lot d’opérations, santé du serveur).
@@ -154,7 +154,7 @@ Nommage des bus injectés :
 - *Provider* et *processor* minces : lire ou dispatcher la commande, renvoyer le résultat. Aucune règle métier.
 - Utilisateur courant : `Security::getUser()` dans le *provider* ou le *processor*.
 - Contrôle d’accès sur l’opération (option `security`) ; `access_control` de `security.yaml` est réservé aux règles génériques (routes publiques, `^/api`).
-- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform.
+- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform. Les refus du pare-feu (connexion), qui répondent avant API Platform, passent par `AuthenticationProblemResponder`, qui reprend ses champs.
 - La documentation (Swagger UI, OpenAPI, point d’entrée `/api`) n’est servie qu’en dev, comme catalogue des routes ; elle est désactivée en production. Scalar et ReDoc restent désactivés : Scalar charge son script depuis un CDN.
 
 ## 9. Sécurité

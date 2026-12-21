@@ -9,3 +9,13 @@
 
 controllers:
     resource: routing.controllers
+
+# Connexion : interceptée par l’authentificateur json_login du pare-feu
+# (config/packages/security.yaml), elle n’a pas de contrôleur. Le format
+# json force json_login à traiter aussi un corps qui n’est pas du JSON :
+# il répond 400 au lieu de laisser la requête chercher un contrôleur.
+api.user.log_in:
+    path: /api/login
+    methods: [POST]
+    defaults:
+        _format: json
