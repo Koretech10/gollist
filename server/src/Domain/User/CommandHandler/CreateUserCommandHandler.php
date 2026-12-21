@@ -11,7 +11,7 @@ use App\Repository\User\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
-use Symfony\Component\Uid\Factory\UlidFactory;
+use Symfony\Component\Uid\Ulid;
 
 #[AsMessageHandler]
 readonly class CreateUserCommandHandler
@@ -20,7 +20,6 @@ readonly class CreateUserCommandHandler
         private UserRepository $userRepository,
         private EntityManagerInterface $entityManager,
         private PasswordHasherFactoryInterface $passwordHasherFactory,
-        private UlidFactory $ulidFactory,
     ) {
     }
 
@@ -39,7 +38,7 @@ readonly class CreateUserCommandHandler
         ;
 
         $this->entityManager->persist(new User(
-            id: $this->ulidFactory->create()->toBase32(),
+            id: Ulid::generate(),
             username: $command->username,
             name: $command->name,
             passwordHash: $passwordHash,
