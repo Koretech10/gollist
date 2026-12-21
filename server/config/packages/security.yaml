@@ -21,7 +21,31 @@ security:
             security: false
         main:
             lazy: true
+            stateless: true
             provider: app_user_provider
+            user_checker: App\Security\UserChecker
+            # Connexion par identifiant et mot de passe : le pare-feu les vérifie
+            # sur la route api.user.log_in (config/routes.yaml), sans contrôleur.
+            json_login:
+                check_path: api.user.log_in
+                success_handler: App\Security\LogInSuccessHandler
+                failure_handler: App\Security\AuthenticationProblemResponder
+            # Déconnexion : révoque le jeton de la requête (App\Security\LogOutListener),
+            # sur la route api.user.log_out (config/routes.yaml), sans contrôleur.
+            logout:
+                path: api.user.log_out
+            # Jeton de session dans l’en-tête Authorization: Bearer (CLAUDE.md §7).
+            access_token:
+                token_handler: App\Security\AccessTokenHandler
+                failure_handler: App\Security\AuthenticationProblemResponder
+            entry_point: App\Security\AuthenticationProblemResponder
+
+    # Toute l’API exige une session, sauf la connexion, l’état du serveur et,
+    # en dev, la documentation (point d’entrée /api et /api/docs).
+    access_control:
+        -   { path: '^/api/(login|health)$', roles: PUBLIC_ACCESS }
+        -   { path: '^/api(/docs|/index|$)', roles: PUBLIC_ACCESS }
+        -   { path: '^/api', roles: ROLE_USER }
 
 when@test:
     security:

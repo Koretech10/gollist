@@ -39,7 +39,7 @@ Domaines : `Core` (transversal et technique : santé du serveur, horloge, ULID�
 | `Entity/` | Entités Doctrine |
 | `Enum/` | Enums PHP *backed* |
 | `Command/` + `CommandHandler/` | Écritures (bus `command.bus`) |
-| `Query/` + `QueryHandler/` | Lectures complexes (bus `query.bus`), si besoin |
+| `Query/` + `QueryHandler/` | Lectures dont le résultat n’est pas une entité (bus `query.bus`, §6) |
 | `ApiResource/` | Ressources API Platform qui ne sont pas des entités (`Health`, `Snapshot`) |
 | `DTO/` | Objets d’entrée de l’API (`input` d’une opération) |
 | `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
@@ -79,7 +79,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 ## 4. Entités
 
 - Mapping par **attributs importés individuellement** (`use Doctrine\ORM\Mapping\Column;` → `#[Column]`), sans préfixe `ORM\`.
-- Table nommée explicitement en snake_case (`shopping_list`, `template_category`). `user` est réservé dans PostgreSQL : la table s’appelle `app_user`.
+- Table nommée par Doctrine d’après l’entité, en snake_case (`ShoppingList` → `shopping_list`) : pas de `#[Table]`. Un autre nom n’est donné que sur décision de l’utilisateur, jamais d’office (`User` → `app_user`, `user` étant réservé dans PostgreSQL).
 - Identifiant **ULID** stocké en `string(26)` : fourni par le client pour les entités synchronisées, généré par le serveur pour les autres (`User`) :
   ```php
   #[Id]
@@ -100,14 +100,19 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 - Toujours *backed*, par une valeur scalaire : `string` ou `int`, les seuls types que PHP accepte. Cas en `UPPER_SNAKE_CASE`. La valeur n’a pas de format imposé : elle dépend de ce qu’elle représente (une valeur du protocole, `commun.md` §2, reprend exactement celle du protocole ; un rôle, le format `ROLE_*` qu’exige Symfony).
 - Libellé éventuel porté par l’enum (`label(): string`, en français) via `match`.
 
-## 6. Commandes et handlers (Messenger)
+## 6. Commandes, queries et handlers (Messenger)
 
 - Les écritures passent **toujours** par une commande dispatchée sur `command.bus` : un *processor* d’API Platform ne persiste jamais directement, et le *processor* Doctrine par défaut n’est jamais utilisé.
 - Tout est **synchrone** : pas de transport asynchrone ni de worker (cible : 1 vCPU, 1 Go de RAM).
-- Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé. L’auteur y est passé explicitement depuis l’utilisateur authentifié.
+- Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé (ou par une commande console, un gestionnaire du pare-feu). L’auteur y est passé explicitement depuis l’utilisateur authentifié.
 - Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, déclaré par l’option `input` de l’opération : API Platform le désérialise et le valide avant d’appeler le *processor*.
 - Une commande porte aussi ses propres contraintes, quelle que soit son origine (*processor*, console) : `#[NotBlank]` sur chaque chaîne obligatoire, contraintes de classe pour ce qui dépend de la base (`#[UniqueEntity(entityClass: …)]` pour un identifiant déjà utilisé). Le middleware `validation` de `command.bus` les vérifie avant le handler et lève `ValidationFailedException` : le handler ne refait pas ces vérifications.
 - Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
+- **CQRS** : une écriture est une commande, une lecture une query, jamais les deux à la fois.
+  - Une **commande** exprime l’intention de modifier l’état, nommée par un verbe à l’impératif (`CreateUserCommand`). Elle est dispatchée sur `command.bus` et traitée par un seul handler. Ce *CommandHandler* modifie l’état et ne renvoie **rien** : `__invoke()` renvoie `void`, et un échec se signale par une exception. Une valeur dont l’appelant a besoin ensuite (identifiant, jeton de session) est générée par l’appelant et passée dans la commande, comme les ULID générés par le client ; s’il lui faut d’autres données, il les relit ensuite (repository ou query).
+  - Une **query** demande une donnée, nommée `Get…Query` (§3). Elle est dispatchée sur `query.bus` et traitée par un seul handler. Ce *QueryHandler* renvoie le résultat de sa lecture et ne modifie **rien** : la rejouer ne change pas l’état.
+  - Une query sert dès que le résultat **n’est pas une entité** : DTO, agrégat, compteur, données assemblées ou calculées. Une entité renvoyée telle quelle se lit par son repository (`getByX()`, `findOneByX()`), sans query. Les deux ne s’opposent pas : un *QueryHandler* lit souvent par un repository, qui porte la requête Doctrine, puis met le résultat en forme.
+  - Une entité lue hors d’une commande (*provider*, *QueryHandler*) n’est jamais modifiée ni persistée : toute écriture passe par une commande.
 - La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
 
 Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger ne nomme pas son bus par défaut : `config/services.yaml` déclare l’alias de `$commandBus`.
@@ -140,7 +145,7 @@ Nommage des bus injectés :
 
 ## 8. API (API Platform)
 
-- Toute l’API passe par **API Platform** ; aucun contrôleur Symfony.
+- Toute l’API passe par **API Platform** ; aucun contrôleur Symfony. Seules exceptions, la connexion et la déconnexion, que le pare-feu intercepte sur des routes sans contrôleur (`config/routes.yaml`) : `POST /api/login` par l’authentificateur `json_login`, `LogInSuccessHandler` ouvrant la session ; `POST /api/logout` par l’option `logout`, `LogOutListener` révoquant le jeton.
 - Une ressource se déclare de deux façons :
   - par les **attributs API Platform sur l’entité** Doctrine, quand l’API expose l’entité telle quelle ;
   - par une **classe dédiée** du dossier `ApiResource/` du domaine, servie par un *provider* de `ApiProvider/` (et un *processor* de `ApiProcessor/` pour les écritures), quand ce qu’expose l’API n’est pas une entité (instantané, lot d’opérations, santé du serveur).
@@ -149,7 +154,7 @@ Nommage des bus injectés :
 - *Provider* et *processor* minces : lire ou dispatcher la commande, renvoyer le résultat. Aucune règle métier.
 - Utilisateur courant : `Security::getUser()` dans le *provider* ou le *processor*.
 - Contrôle d’accès sur l’opération (option `security`) ; `access_control` de `security.yaml` est réservé aux règles génériques (routes publiques, `^/api`).
-- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform.
+- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform. Les refus du pare-feu (connexion, session absente ou refusée, déconnexion sans session), qui répondent avant API Platform, passent par `AuthenticationProblemResponder`, qui reprend ses champs.
 - La documentation (Swagger UI, OpenAPI, point d’entrée `/api`) n’est servie qu’en dev, comme catalogue des routes ; elle est désactivée en production. Scalar et ReDoc restent désactivés : Scalar charge son script depuis un CDN.
 
 ## 9. Sécurité
