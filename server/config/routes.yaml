@@ -19,3 +19,11 @@ api.user.log_in:
     methods: [POST]
     defaults:
         _format: json
+
+# Déconnexion : interceptée par l’option logout du pare-feu, sans
+# contrôleur. App\Security\LogOutListener révoque le jeton.
+api.user.log_out:
+    path: /api/logout
+    methods: [POST]
+    defaults:
+        _format: json

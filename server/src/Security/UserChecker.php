@@ -11,7 +11,8 @@ use Symfony\Component\Security\Core\User\UserCheckerInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
- * Refuse la connexion d’un compte désactivé (docs/normes/server.md §9).
+ * Refuse un compte désactivé à chaque requête, même avec un jeton encore
+ * en base : la désactivation prend effet immédiatement (docs/normes/server.md §9).
  */
 readonly class UserChecker implements UserCheckerInterface
 {

@@ -145,7 +145,7 @@ Nommage des bus injectés :
 
 ## 8. API (API Platform)
 
-- Toute l’API passe par **API Platform** ; aucun contrôleur Symfony. Seule exception, la connexion (`POST /api/login`) : l’authentificateur `json_login` du pare-feu l’intercepte sur une route sans contrôleur (`config/routes.yaml`), et `LogInSuccessHandler` ouvre la session.
+- Toute l’API passe par **API Platform** ; aucun contrôleur Symfony. Seules exceptions, la connexion et la déconnexion, que le pare-feu intercepte sur des routes sans contrôleur (`config/routes.yaml`) : `POST /api/login` par l’authentificateur `json_login`, `LogInSuccessHandler` ouvrant la session ; `POST /api/logout` par l’option `logout`, `LogOutListener` révoquant le jeton.
 - Une ressource se déclare de deux façons :
   - par les **attributs API Platform sur l’entité** Doctrine, quand l’API expose l’entité telle quelle ;
   - par une **classe dédiée** du dossier `ApiResource/` du domaine, servie par un *provider* de `ApiProvider/` (et un *processor* de `ApiProcessor/` pour les écritures), quand ce qu’expose l’API n’est pas une entité (instantané, lot d’opérations, santé du serveur).
@@ -154,7 +154,7 @@ Nommage des bus injectés :
 - *Provider* et *processor* minces : lire ou dispatcher la commande, renvoyer le résultat. Aucune règle métier.
 - Utilisateur courant : `Security::getUser()` dans le *provider* ou le *processor*.
 - Contrôle d’accès sur l’opération (option `security`) ; `access_control` de `security.yaml` est réservé aux règles génériques (routes publiques, `^/api`).
-- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform. Les refus du pare-feu (connexion), qui répondent avant API Platform, passent par `AuthenticationProblemResponder`, qui reprend ses champs.
+- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform. Les refus du pare-feu (connexion, session absente ou refusée, déconnexion sans session), qui répondent avant API Platform, passent par `AuthenticationProblemResponder`, qui reprend ses champs.
 - La documentation (Swagger UI, OpenAPI, point d’entrée `/api`) n’est servie qu’en dev, comme catalogue des routes ; elle est désactivée en production. Scalar et ReDoc restent désactivés : Scalar charge son script depuis un CDN.
 
 ## 9. Sécurité

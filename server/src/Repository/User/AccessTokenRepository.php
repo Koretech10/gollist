@@ -17,4 +17,15 @@ class AccessTokenRepository extends ServiceEntityRepository
     {
         parent::__construct($registry, AccessToken::class);
     }
+
+    public function findOneByTokenHash(string $tokenHash): ?AccessToken
+    {
+        /** @var ?AccessToken */
+        return $this->createQueryBuilder('access_token')
+            ->andWhere('access_token.tokenHash = :tokenHash')
+            ->setParameter('tokenHash', $tokenHash)
+            ->getQuery()
+            ->getOneOrNullResult()
+        ;
+    }
 }
