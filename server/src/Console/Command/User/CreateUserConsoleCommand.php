@@ -6,96 +6,82 @@ namespace App\Console\Command\User;
 
 use App\Domain\User\Command\CreateUserCommand;
 use App\Domain\User\Enum\UserRole;
+use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Ask;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
+use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Question\Question;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
-#[AsCommand(name: 'app:user:create', description: 'Crée un compte, administrateur avec --admin')]
-class CreateUserConsoleCommand extends Command
+/**
+ * Crée l’administrateur de l’instance. Les comptes des autres utilisateurs
+ * se créent depuis l’application (lot 6).
+ */
+#[AsCommand(name: 'app:user:create', description: 'Crée un compte administrateur')]
+readonly class CreateUserConsoleCommand
 {
     public function __construct(
-        private readonly MessageBusInterface $commandBus,
+        #[Target('command.bus')]
+        private MessageBusInterface $commandBus,
     ) {
-        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this
-            ->addArgument('username', InputArgument::REQUIRED, 'Identifiant de connexion')
-            ->addArgument('name', InputArgument::REQUIRED, 'Nom affiché (ses initiales marquent les articles cochés)')
-            ->addOption('admin', null, InputOption::VALUE_NONE, 'Donne au compte le rôle d’administrateur')
-            ->setHelp(<<<'HELP'
-                Le mot de passe est demandé sans être affiché, deux fois : il n’est
-                jamais passé en argument, pour ne pas rester dans l’historique du shell.
+    public function __invoke(
+        InputInterface $input,
+        OutputInterface $output,
+        SymfonyStyle $io,
+        #[Argument('Identifiant de connexion')]
+        #[Ask('Identifiant de connexion')]
+        string $username,
+        #[Argument('Nom affiché (ses initiales marquent les articles cochés)')]
+        #[Ask('Nom affiché')]
+        string $name,
+    ): int {
+        // Le mot de passe n’est jamais un argument : il resterait dans
+        // l’historique du shell.
+        $questionHelper = new QuestionHelper();
 
-                    <info>bin/console app:user:create --admin alice "Alice Martin"</info>
-                HELP)
-        ;
-    }
+        $passwordQuestion = $this->createHiddenQuestion('Mot de passe : ');
+        $passwordQuestion->setConstraints([new NotBlank(message: 'Le mot de passe ne peut pas être vide.')]);
+        $plainPassword = $questionHelper->ask($input, $output, $passwordQuestion);
 
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
-        $username = $this->readRequiredText($input->getArgument('username'));
-        $name = $this->readRequiredText($input->getArgument('name'));
-
-        $plainPassword = $this->askPassword($io);
-        if (null === $plainPassword) {
-            $io->error('Les deux mots de passe saisis sont différents.');
-
-            return Command::INVALID;
-        }
-
-        $role = true === $input->getOption('admin') ? UserRole::ROLE_ADMIN : UserRole::ROLE_USER;
+        $confirmationQuestion = $this->createHiddenQuestion('Mot de passe (confirmation) : ');
+        $confirmationQuestion->setValidator(static fn (mixed $confirmedPassword): mixed => $confirmedPassword === $plainPassword
+            ? $confirmedPassword
+            : throw new InvalidArgumentException('Les deux mots de passe saisis sont différents.'));
+        $questionHelper->ask($input, $output, $confirmationQuestion);
 
         $this->commandBus->dispatch(new CreateUserCommand(
             username: $username,
             name: $name,
-            plainPassword: $plainPassword,
-            role: $role,
+            plainPassword: \is_string($plainPassword) ? $plainPassword : '',
+            role: UserRole::ROLE_ADMIN,
         ));
 
-        $io->success(\sprintf(
-            'Compte « %s » créé%s.',
-            $username,
-            UserRole::ROLE_ADMIN === $role ? ', avec le rôle d’administrateur' : '',
-        ));
+        $io->success(\sprintf('Compte administrateur « %s » créé.', $username));
 
         return Command::SUCCESS;
     }
 
-    private function readRequiredText(mixed $argumentValue): string
-    {
-        return \is_string($argumentValue) ? \trim($argumentValue) : '';
-    }
-
     /**
-     * Demande le mot de passe deux fois ; null si les deux saisies diffèrent.
+     * Question dont la réponse n’est jamais affichée : faute de pouvoir la
+     * masquer, la console échoue plutôt que d’afficher le mot de passe.
      */
-    private function askPassword(SymfonyStyle $io): ?string
+    private function createHiddenQuestion(string $questionText): Question
     {
-        $validateNotBlank = static function (mixed $answer): string {
-            if (!\is_string($answer) || '' === $answer) {
-                throw new \RuntimeException('Le mot de passe ne peut pas être vide.');
-            }
+        $hiddenQuestion = new Question($questionText);
+        $hiddenQuestion->setHidden(true);
+        $hiddenQuestion->setHiddenFallback(false);
+        // Une réponse vide arrive à null : elle devient une chaîne vide.
+        $hiddenQuestion->setNormalizer(static fn (mixed $answer): mixed => $answer ?? '');
 
-            return $answer;
-        };
-
-        $plainPassword = $io->askHidden('Mot de passe', $validateNotBlank);
-        $confirmedPassword = $io->askHidden('Mot de passe (confirmation)', $validateNotBlank);
-
-        if (!\is_string($plainPassword) || $plainPassword !== $confirmedPassword) {
-            return null;
-        }
-
-        return $plainPassword;
+        return $hiddenQuestion;
     }
 }

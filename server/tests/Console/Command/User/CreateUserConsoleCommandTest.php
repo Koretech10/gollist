@@ -25,7 +25,7 @@ class CreateUserConsoleCommandTest extends KernelTestCase
         $this->commandTester = new CommandTester($application->find('app:user:create'));
     }
 
-    public function testCreatesAnActiveUserWithAHashedPassword(): void
+    public function testCreatesAnActiveAdministratorWithAHashedPassword(): void
     {
         $this->commandTester->setInputs(['secret-password', 'secret-password']);
 
@@ -35,7 +35,7 @@ class CreateUserConsoleCommandTest extends KernelTestCase
         $createdUser = $this->findUserByUsername('alice');
         self::assertInstanceOf(User::class, $createdUser);
         self::assertSame('Alice Martin', $createdUser->getName());
-        self::assertSame(UserRole::ROLE_USER, $createdUser->getRole());
+        self::assertSame(UserRole::ROLE_ADMIN, $createdUser->getRole());
         self::assertTrue($createdUser->isActive());
         self::assertMatchesRegularExpression('/^[0-9A-HJKMNP-TV-Z]{26}$/', $createdUser->getId());
         self::assertNotSame('secret-password', $createdUser->getPasswordHash());
@@ -45,14 +45,34 @@ class CreateUserConsoleCommandTest extends KernelTestCase
         ));
     }
 
-    public function testGivesTheAdminRoleWithTheAdminOption(): void
+    public function testAsksForTheUsernameAndTheNameWhenTheyAreMissing(): void
     {
-        $this->commandTester->setInputs(['secret-password', 'secret-password']);
+        $this->commandTester->setInputs(['alice', 'Alice Martin', 'secret-password', 'secret-password']);
 
-        $exitCode = $this->commandTester->execute(['username' => 'admin', 'name' => 'Admin', '--admin' => true]);
+        $exitCode = $this->commandTester->execute([]);
 
         self::assertSame(Command::SUCCESS, $exitCode);
-        self::assertSame(UserRole::ROLE_ADMIN, $this->findUserByUsername('admin')?->getRole());
+        self::assertSame('Alice Martin', $this->findUserByUsername('alice')?->getName());
+    }
+
+    public function testAsksAgainForAConfirmationThatDiffers(): void
+    {
+        $this->commandTester->setInputs(['secret-password', 'other-password', 'secret-password']);
+
+        $exitCode = $this->commandTester->execute(['username' => 'alice', 'name' => 'Alice Martin']);
+
+        self::assertSame(Command::SUCCESS, $exitCode);
+        self::assertStringContainsString('différents', $this->commandTester->getDisplay());
+    }
+
+    public function testAsksAgainForABlankPassword(): void
+    {
+        $this->commandTester->setInputs(['', 'secret-password', 'secret-password']);
+
+        $exitCode = $this->commandTester->execute(['username' => 'alice', 'name' => 'Alice Martin']);
+
+        self::assertSame(Command::SUCCESS, $exitCode);
+        self::assertStringContainsString('Le mot de passe ne peut pas être vide.', $this->commandTester->getDisplay());
     }
 
     public function testRejectsAUsernameAlreadyUsed(): void
@@ -65,16 +85,6 @@ class CreateUserConsoleCommandTest extends KernelTestCase
 
         self::assertSame(['L’identifiant « "alice" » est déjà utilisé par un autre compte.'], $violationMessages);
         self::assertSame('Alice Martin', $this->findUserByUsername('alice')?->getName());
-    }
-
-    public function testRejectsDifferentPasswordConfirmation(): void
-    {
-        $this->commandTester->setInputs(['secret-password', 'other-password']);
-
-        $exitCode = $this->commandTester->execute(['username' => 'alice', 'name' => 'Alice Martin']);
-
-        self::assertSame(Command::INVALID, $exitCode);
-        self::assertNull($this->findUserByUsername('alice'));
     }
 
     /**
