@@ -79,7 +79,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 ## 4. Entités
 
 - Mapping par **attributs importés individuellement** (`use Doctrine\ORM\Mapping\Column;` → `#[Column]`), sans préfixe `ORM\`.
-- Table nommée explicitement en snake_case (`shopping_list`, `template_category`). `user` est réservé dans PostgreSQL : la table s’appelle `app_user`.
+- Table nommée par Doctrine d’après l’entité, en snake_case (`ShoppingList` → `shopping_list`) : pas de `#[Table]`. Un autre nom n’est donné que sur décision de l’utilisateur, jamais d’office (`User` → `app_user`, `user` étant réservé dans PostgreSQL).
 - Identifiant **ULID** stocké en `string(26)` : fourni par le client pour les entités synchronisées, généré par le serveur pour les autres (`User`) :
   ```php
   #[Id]
