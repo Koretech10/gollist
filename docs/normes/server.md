@@ -18,7 +18,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 - Virgule finale sur toutes les listes multi-lignes (arguments, paramètres, tableaux).
 - Promotion de propriétés dans les constructeurs ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
 - Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
-- Constantes typées : `public const string ROLE_ADMIN = 'ROLE_ADMIN';`.
+- Constantes typées : `public const int MAX_COUNTER = 9999;` (`Hlc`).
 - `match` plutôt que `switch`.
 - Pas de *property hooks* (`public int $foo { get => …; }`) : une valeur calculée s’obtient par une méthode (`getFoo()`).
 - Tableaux typés en PHPDoc (`list<Operation>`, `array<string, mixed>`, `array{…}`). Un *array shape* réutilisé (lot d’opérations, instantané…) est déclaré **une seule fois** en `@phpstan-type`, puis importé avec `@phpstan-import-type`.
