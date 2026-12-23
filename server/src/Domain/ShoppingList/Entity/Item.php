@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\ShoppingList\Entity;
 
 use App\Doctrine\Type\HlcType;
+use App\Domain\ShoppingList\Exception\CategoryOfAnotherShoppingListException;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
 use App\Domain\User\Entity\User;
@@ -81,6 +82,8 @@ class Item implements SyncedEntityInterface
     /**
      * @param Hlc $createdHlc HLC de l’opération de création, celui de
      *                        chaque champ tant qu’il n’est pas modifié
+     *
+     * @throws CategoryOfAnotherShoppingListException
      */
     public function __construct(
         string $id,
@@ -93,6 +96,7 @@ class Item implements SyncedEntityInterface
     ) {
         $this->id = $id;
         $this->shoppingList = $shoppingList;
+        $this->assertCategoryOfItsShoppingList($category);
         $this->category = $category;
         $this->categoryHlc = $createdHlc;
         $this->label = $label;
@@ -128,8 +132,12 @@ class Item implements SyncedEntityInterface
         return $this->categoryHlc;
     }
 
+    /**
+     * @throws CategoryOfAnotherShoppingListException
+     */
     public function setCategory(Category $category, Hlc $categoryHlc): void
     {
+        $this->assertCategoryOfItsShoppingList($category);
         $this->category = $category;
         $this->categoryHlc = $categoryHlc;
     }
@@ -234,5 +242,18 @@ class Item implements SyncedEntityInterface
     {
         $this->deletedAt = $deletedAt;
         $this->deletedHlc = $deletedHlc;
+    }
+
+    /**
+     * Un article se déplace d’une catégorie à l’autre de sa liste (F06),
+     * jamais vers une autre liste : sa liste est fixée à la création.
+     *
+     * @throws CategoryOfAnotherShoppingListException
+     */
+    private function assertCategoryOfItsShoppingList(Category $category): void
+    {
+        if ($category->getShoppingList()->getId() !== $this->shoppingList->getId()) {
+            throw CategoryOfAnotherShoppingListException::forItemAndCategory($this->id, $category->getId());
+        }
     }
 }
