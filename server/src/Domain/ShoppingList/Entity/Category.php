@@ -13,12 +13,16 @@ use Doctrine\ORM\Mapping\GeneratedValue;
 use Doctrine\ORM\Mapping\Id;
 use Doctrine\ORM\Mapping\JoinColumn;
 use Doctrine\ORM\Mapping\ManyToOne;
+use Doctrine\ORM\Mapping\UniqueConstraint;
 
 /**
  * Catégorie propre à une liste (F03). Sa liste et isDefault sont fixés à la
  * création : ils ne sont pas synchronisables et n’ont donc pas de HLC.
  */
 #[Entity]
+// Clé référencée par celle de item (ItemCategoryForeignKeyListener) : un
+// article n’est rangé que dans une catégorie de sa propre liste.
+#[UniqueConstraint(columns: ['id', 'shopping_list_id'])]
 class Category implements SyncedEntityInterface
 {
     #[Id]
