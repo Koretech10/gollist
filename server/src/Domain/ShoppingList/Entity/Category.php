@@ -81,6 +81,14 @@ class Category implements SyncedEntityInterface
         return 'Category';
     }
 
+    public static function getSyncedFields(): array
+    {
+        return [
+            'name',
+            'position',
+        ];
+    }
+
     public function getId(): string
     {
         return $this->id;

@@ -77,6 +77,15 @@ class ShoppingList implements SyncedEntityInterface
         return 'ShoppingList';
     }
 
+    public static function getSyncedFields(): array
+    {
+        return [
+            'name',
+            'isArchived',
+            'position',
+        ];
+    }
+
     public function getId(): string
     {
         return $this->id;
