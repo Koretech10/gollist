@@ -134,6 +134,16 @@ class OperationBatchReceiptTest extends WebTestCase
         self::assertSame(0, self::getContainer()->get(OperationRepository::class)->count());
     }
 
+    public function testQuotesTheRejectedValueOnceInTheViolationMessage(): void
+    {
+        $this->pushOperations([$this->buildOperation(['entityId' => 'article-1'])]);
+
+        self::assertResponseStatusCodeSame(422);
+        $violations = $this->getResponseData()['violations'] ?? null;
+        \assert(\is_array($violations) && \is_array($violations[0] ?? null));
+        self::assertSame('L’identifiant de l’entité "article-1" n’est pas un ULID.', $violations[0]['message'] ?? null);
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>, string}>
      */

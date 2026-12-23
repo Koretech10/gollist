@@ -24,13 +24,13 @@ readonly class OperationInput
 {
     public function __construct(
         #[NotBlank(message: 'L’identifiant de l’opération ne peut pas être vide.')]
-        #[Ulid(message: 'L’identifiant de l’opération « {{ value }} » n’est pas un ULID.')]
+        #[Ulid(message: 'L’identifiant de l’opération {{ value }} n’est pas un ULID.')]
         public string $id = '',
         #[NotBlank(message: 'L’identifiant de l’action ne peut pas être vide.')]
-        #[Ulid(message: 'L’identifiant de l’action « {{ value }} » n’est pas un ULID.')]
+        #[Ulid(message: 'L’identifiant de l’action {{ value }} n’est pas un ULID.')]
         public string $actionId = '',
         #[NotBlank(message: 'L’identifiant de l’appareil ne peut pas être vide.')]
-        #[Ulid(message: 'L’identifiant de l’appareil « {{ value }} » n’est pas un ULID.')]
+        #[Ulid(message: 'L’identifiant de l’appareil {{ value }} n’est pas un ULID.')]
         public string $deviceId = '',
         #[NotBlank(message: 'L’auteur de l’opération ne peut pas être vide.')]
         #[AuthoredByCurrentUser]
@@ -40,7 +40,7 @@ readonly class OperationInput
         #[NotBlank(message: 'Le type de l’entité ne peut pas être vide.')]
         public string $entityType = '',
         #[NotBlank(message: 'L’identifiant de l’entité ne peut pas être vide.')]
-        #[Ulid(message: 'L’identifiant de l’entité « {{ value }} » n’est pas un ULID.')]
+        #[Ulid(message: 'L’identifiant de l’entité {{ value }} n’est pas un ULID.')]
         public string $entityId = '',
         public ?string $field = null,
         public mixed $value = null,

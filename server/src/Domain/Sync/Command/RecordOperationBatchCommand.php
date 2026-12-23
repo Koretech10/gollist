@@ -24,7 +24,7 @@ readonly class RecordOperationBatchCommand
      */
     public function __construct(
         #[NotBlank(message: 'L’auteur du lot ne peut pas être vide.')]
-        #[Ulid(message: 'L’auteur du lot « {{ value }} » n’est pas un ULID.')]
+        #[Ulid(message: 'L’auteur du lot {{ value }} n’est pas un ULID.')]
         public string $authorId,
         #[Count(min: 1, minMessage: 'Un lot contient au moins une opération.')]
         #[Valid]
