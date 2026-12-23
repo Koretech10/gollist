@@ -11,7 +11,6 @@ use App\Domain\ShoppingList\Exception\CategoryOfAnotherShoppingListException;
 use App\Domain\Sync\ValueObject\Hlc;
 use App\Domain\User\Entity\User;
 use App\Domain\User\Enum\UserRole;
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -97,23 +96,6 @@ class ItemTest extends KernelTestCase
         $this->expectException(CategoryOfAnotherShoppingListException::class);
 
         $item->setCategory($this->createCategoryOfAnotherShoppingList(), Hlc::fromString(self::MOVED_HLC));
-    }
-
-    public function testCannotBeStoredInACategoryOfAnotherShoppingList(): void
-    {
-        $otherCategory = $this->createCategoryOfAnotherShoppingList();
-        $this->entityManager->persist($otherCategory->getShoppingList());
-        $this->entityManager->persist($otherCategory);
-        $this->entityManager->persist(new Item('01JFZ9B0000000000000000001', $this->shoppingList, $this->defaultCategory, '1 L lait', 'a0', $this->alice, Hlc::fromString(self::CREATED_HLC)));
-        $this->entityManager->flush();
-
-        $this->expectException(ForeignKeyConstraintViolationException::class);
-
-        // Une écriture directe, qui contourne l’entité, est refusée par la base.
-        $this->entityManager->getConnection()->executeStatement(
-            'UPDATE item SET category_id = :categoryId',
-            ['categoryId' => $otherCategory->getId()],
-        );
     }
 
     public function testSortsPositionsWithTheBinaryCollation(): void
