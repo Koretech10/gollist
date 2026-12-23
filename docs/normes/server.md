@@ -57,6 +57,7 @@ En dehors du domaine :
 |---|---|
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
+| `src/Doctrine/Type/` | Types de colonne Doctrine pour les objets-valeurs (`HlcType`), déclarés dans `config/packages/doctrine.yaml` |
 | `src/Console/Command/<Domaine>/` | Commandes console |
 | `src/Migrations/` | Migrations Doctrine (§11) |
 
@@ -92,7 +93,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 - Enums mappés avec `#[Column(enumType: Xxx::class)]`.
 - Méthodes métier dérivées autorisées dans l’entité (`isDeleted()`).
 - Collections typées pour PHPStan : `/** @var Collection<int, Item> */` sur la propriété, `@return Collection<int, Item>` sur le getter.
-- JSON : `type: 'json'`.
+- Un type de colonne explicite se nomme par une constante, jamais par une chaîne : celles de `Doctrine\DBAL\Types\Types` (`type: Types::JSON`), ou la constante `NAME` d’un type maison (`type: HlcType::NAME`).
 - Les lectures métier excluent les pierres tombales ; seuls le rattrapage, l’instantané et l’historique les voient.
 
 ## 5. Enums
