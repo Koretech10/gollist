@@ -58,6 +58,8 @@ En dehors du domaine :
 |---|---|
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
+| `src/Validator/<Domaine>/` | Contraintes de validation maison et leurs validateurs, quand une contrainte a besoin d’un service (`HlcNotTooFarAhead` lit l’horloge, `AuthoredByCurrentUser` le compte connecté) ; une règle sans service reste un `#[Callback]` de la classe validée |
+| `src/Messenger/` | Outils de Messenger communs aux domaines (`QueryBusTrait`, §6) |
 | `src/Doctrine/Type/` | Types de colonne Doctrine pour les objets-valeurs (`HlcType`), déclarés dans `config/packages/doctrine.yaml` |
 | `src/Console/Command/<Domaine>/` | Commandes console |
 | `src/Migrations/` | Migrations Doctrine (§11) |
@@ -120,7 +122,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
   - Une entité lue hors d’une commande (*provider*, *QueryHandler*) n’est jamais modifiée ni persistée : toute écriture passe par une commande.
 - La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
 
-Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger déclare lui-même cet alias pour chaque bus, nommé d’après lui (`query.bus` → `$queryBus`), sauf pour le bus par défaut. Le bus par défaut est donc `message.bus`, qui n’est jamais utilisé : `command.bus` et `query.bus` ont chacun leur alias, sans rien déclarer dans `config/services.yaml`.
+Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger déclare lui-même cet alias pour chaque bus, nommé d’après lui (`query.bus` → `$queryBus`), sauf pour le bus par défaut. Le bus par défaut est donc `message.bus`, qui n’est jamais utilisé : `command.bus` et `query.bus` ont chacun leur alias, sans rien déclarer dans `config/services.yaml`. Une classe qui dispatche une query utilise `QueryBusTrait` (`src/Messenger/`), le `HandleTrait` de Messenger appliqué à `$queryBus` : sa méthode `query()` renvoie le résultat de l’unique handler. Le `HandleTrait` lui-même n’est pas utilisé, puisqu’il impose la propriété `$messageBus`.
 
 Nommage des bus injectés :
 
