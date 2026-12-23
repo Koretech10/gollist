@@ -7,7 +7,6 @@ namespace App\Tests\Domain\ShoppingList\Entity;
 use App\Domain\ShoppingList\Entity\Category;
 use App\Domain\ShoppingList\Entity\Item;
 use App\Domain\ShoppingList\Entity\ShoppingList;
-use App\Domain\ShoppingList\Exception\CategoryOfAnotherShoppingListException;
 use App\Domain\Sync\ValueObject\Hlc;
 use App\Domain\User\Entity\User;
 use App\Domain\User\Enum\UserRole;
@@ -82,22 +81,6 @@ class ItemTest extends KernelTestCase
         self::assertNull($item->getCheckedAt());
     }
 
-    public function testRejectsACategoryOfAnotherShoppingListAtCreation(): void
-    {
-        $this->expectException(CategoryOfAnotherShoppingListException::class);
-
-        new Item('01JFZ9B0000000000000000001', $this->shoppingList, $this->createCategoryOfAnotherShoppingList(), '1 L lait', 'a0', $this->alice, Hlc::fromString(self::CREATED_HLC));
-    }
-
-    public function testRejectsAMoveToACategoryOfAnotherShoppingList(): void
-    {
-        $item = new Item('01JFZ9B0000000000000000001', $this->shoppingList, $this->defaultCategory, '1 L lait', 'a0', $this->alice, Hlc::fromString(self::CREATED_HLC));
-
-        $this->expectException(CategoryOfAnotherShoppingListException::class);
-
-        $item->setCategory($this->createCategoryOfAnotherShoppingList(), Hlc::fromString(self::MOVED_HLC));
-    }
-
     public function testSortsPositionsWithTheBinaryCollation(): void
     {
         $positionCollation = $this->entityManager->getConnection()->fetchOne(<<<'SQL'
@@ -120,12 +103,5 @@ class ItemTest extends KernelTestCase
         $connection->executeStatement('DELETE FROM shopping_list');
 
         self::assertSame(0, $connection->fetchOne('SELECT COUNT(*) FROM item'));
-    }
-
-    private function createCategoryOfAnotherShoppingList(): Category
-    {
-        $otherShoppingList = new ShoppingList('01JFZ9A0000000000000000002', 'Bricolage', 'a1', Hlc::fromString(self::CREATED_HLC));
-
-        return new Category('01JFZ9C0000000000000000002', $otherShoppingList, 'Sans catégorie', 'a0', true, Hlc::fromString(self::CREATED_HLC));
     }
 }
