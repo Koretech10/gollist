@@ -45,6 +45,7 @@ Domaines : `Core` (transversal et technique : santé du serveur, horloge, ULID�
 | `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
 | `ApiProcessor/` | *Processors* API Platform : écritures, qui dispatchent une commande |
 | `Exception/` | Exceptions du domaine |
+| `Interface/` | Interfaces que d’autres domaines implémentent (`SyncedEntityInterface` dans `Sync`, implémentée par les entités de `ShoppingList`) |
 | `Util/` | Utilitaires purs : horloge dans `Core`, règles de résolution du moteur de synchronisation (`EntityResolver`, `FieldResolver`) dans `Sync` |
 | `Factory/` | Fabriques sans mémoire d’objets-valeurs (`HlcFactory` dans `Sync`) : un état qui doit durer va en base |
 | `ValueObject/` | Objets-valeurs : immuables, sans identité, valides dès leur construction et égaux à valeurs égales (`Hlc`) |
@@ -57,6 +58,7 @@ En dehors du domaine :
 |---|---|
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
+| `src/Doctrine/Type/` | Types de colonne Doctrine pour les objets-valeurs (`HlcType`), déclarés dans `config/packages/doctrine.yaml` |
 | `src/Console/Command/<Domaine>/` | Commandes console |
 | `src/Migrations/` | Migrations Doctrine (§11) |
 
@@ -90,9 +92,12 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 - Propriétés `private`, déclarées **hors du constructeur** avec leurs attributs de mapping, jamais promues ; champs obligatoires passés au **constructeur**, qui les affecte ; setters `void`.
 - Booléens : getter `isXxx()`.
 - Enums mappés avec `#[Column(enumType: Xxx::class)]`.
+- Index et contraintes d’unicité déclarés par les noms des propriétés (`fields`), jamais par ceux des colonnes (`columns`) : `#[UniqueConstraint(fields: ['shoppingList', 'name'])]`. Doctrine en déduit les colonnes, associations comprises.
 - Méthodes métier dérivées autorisées dans l’entité (`isDeleted()`).
 - Collections typées pour PHPStan : `/** @var Collection<int, Item> */` sur la propriété, `@return Collection<int, Item>` sur le getter.
-- JSON : `type: 'json'`.
+- Un type de colonne explicite se nomme par une constante, jamais par une chaîne : celles de `Doctrine\DBAL\Types\Types` (`type: Types::JSON`), ou la constante `NAME` d’un type maison (`type: HlcType::NAME`).
+- Écouteurs Doctrine (`#[AsDoctrineListener]`, `#[AsEntityListener]`, *lifecycle callbacks*) à éviter : ils ajoutent de l’outillage pour peu de chose, et leur code s’exécute en arrière-plan, sans qu’on le voie à l’endroit qu’il modifie. Préférer un appel explicite, dans une commande ou son handler, ou une méthode de l’entité.
+- Un écouteur Doctrine qui reste indispensable est signalé par un commentaire dans chaque entité qu’il touche, sur la propriété ou l’attribut concerné, en le nommant : ce qu’il ajoute ne se lit pas dans l’entité.
 - Les lectures métier excluent les pierres tombales ; seuls le rattrapage, l’instantané et l’historique les voient.
 
 ## 5. Enums
