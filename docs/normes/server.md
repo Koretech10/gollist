@@ -45,6 +45,7 @@ Domaines : `Core` (transversal et technique : santé du serveur, horloge, ULID�
 | `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
 | `ApiProcessor/` | *Processors* API Platform : écritures, qui dispatchent une commande |
 | `Exception/` | Exceptions du domaine |
+| `Interface/` | Interfaces que d’autres domaines implémentent (`SyncedEntityInterface` dans `Sync`, implémentée par les entités de `ShoppingList`) |
 | `Util/` | Utilitaires purs : horloge dans `Core`, règles de résolution du moteur de synchronisation (`EntityResolver`, `FieldResolver`) dans `Sync` |
 | `Factory/` | Fabriques sans mémoire d’objets-valeurs (`HlcFactory` dans `Sync`) : un état qui doit durer va en base |
 | `ValueObject/` | Objets-valeurs : immuables, sans identité, valides dès leur construction et égaux à valeurs égales (`Hlc`) |
