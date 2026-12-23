@@ -2,8 +2,13 @@
 # Écritures par commandes (docs/normes/server.md §6) : tout est synchrone,
 # sans transport ni worker. Une commande sans routage est traitée sur-le-champ.
 messenger:
-    default_bus: command.bus
+    # Messenger donne un alias nommé ($commandBus, $queryBus) à chaque bus
+    # sauf au bus par défaut. Ce bus par défaut n’est donc jamais utilisé
+    # ($messageBus est interdit) : command.bus et query.bus s’injectent
+    # tous deux par #[Target], sans alias à déclarer.
+    default_bus: message.bus
     buses:
+        message.bus: ~
         command.bus:
             middleware:
                 # Chaque commande est validée par ses contraintes avant d’être
@@ -12,3 +17,6 @@ messenger:
                 # Chaque commande s’exécute dans une transaction, validée
                 # (flush puis commit) si son handler se termine sans erreur.
                 - doctrine_transaction
+        # Lectures (queries) : leur handler renvoie un résultat, sans rien
+        # modifier ; ni validation ni transaction.
+        query.bus: ~

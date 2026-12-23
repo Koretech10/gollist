@@ -112,7 +112,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 - Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé (ou par une commande console, un gestionnaire du pare-feu). L’auteur y est passé explicitement depuis l’utilisateur authentifié.
 - Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, déclaré par l’option `input` de l’opération : API Platform le désérialise et le valide avant d’appeler le *processor*.
 - Une commande porte aussi ses propres contraintes, quelle que soit son origine (*processor*, console) : `#[NotBlank]` sur chaque chaîne obligatoire, contraintes de classe pour ce qui dépend de la base (`#[UniqueEntity(entityClass: …)]` pour un identifiant déjà utilisé). Le middleware `validation` de `command.bus` les vérifie avant le handler et lève `ValidationFailedException` : le handler ne refait pas ces vérifications.
-- Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
+- Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), sans option `bus` : c’est le bus qui dispatche le message qui le définit. Classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
 - **CQRS** : une écriture est une commande, une lecture une query, jamais les deux à la fois.
   - Une **commande** exprime l’intention de modifier l’état, nommée par un verbe à l’impératif (`CreateUserCommand`). Elle est dispatchée sur `command.bus` et traitée par un seul handler. Ce *CommandHandler* modifie l’état et ne renvoie **rien** : `__invoke()` renvoie `void`, et un échec se signale par une exception. Une valeur dont l’appelant a besoin ensuite (identifiant, jeton de session) est générée par l’appelant et passée dans la commande, comme les ULID générés par le client ; s’il lui faut d’autres données, il les relit ensuite (repository ou query).
   - Une **query** demande une donnée, nommée `Get…Query` (§3). Elle est dispatchée sur `query.bus` et traitée par un seul handler. Ce *QueryHandler* renvoie le résultat de sa lecture et ne modifie **rien** : la rejouer ne change pas l’état.
@@ -120,7 +120,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
   - Une entité lue hors d’une commande (*provider*, *QueryHandler*) n’est jamais modifiée ni persistée : toute écriture passe par une commande.
 - La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
 
-Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger ne nomme pas son bus par défaut : `config/services.yaml` déclare l’alias de `$commandBus`.
+Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger déclare lui-même cet alias pour chaque bus, nommé d’après lui (`query.bus` → `$queryBus`), sauf pour le bus par défaut. Le bus par défaut est donc `message.bus`, qui n’est jamais utilisé : `command.bus` et `query.bus` ont chacun leur alias, sans rien déclarer dans `config/services.yaml`.
 
 Nommage des bus injectés :
 
