@@ -16,7 +16,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 - Fonctions natives préfixées d’un antislash : `\sprintf()`, `\array_map()`, `\str_starts_with()`.
 - Chaînes composées par `\sprintf()`, jamais par concaténation avec `.` : `\sprintf('%s-%s', $prefix, $deviceId)`, pas `$prefix.'-'.$deviceId`.
 - Virgule finale sur toutes les listes multi-lignes (arguments, paramètres, tableaux).
-- Promotion de propriétés dans les constructeurs, sauf dans les entités (§4) ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
+- Promotion de propriétés dans les constructeurs, sauf dans les entités (§4) ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries). Exception : un validateur de contrainte hérite de `ConstraintValidator`, dont la propriété `$context` est modifiable ; seules ses dépendances injectées sont `readonly`.
 - Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
 - Constantes typées : `public const int MAX_COUNTER = 9999;` (`Hlc`).
 - `match` plutôt que `switch`.
@@ -70,8 +70,8 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 
 | Élément | Convention | Exemple |
 |---|---|---|
-| Commande | `<Verbe><Objet>Command` | `ApplyOperationBatchCommand` |
-| Handler | `<NomDeLaCommande>Handler` | `ApplyOperationBatchCommandHandler` |
+| Commande | `<Verbe><Objet>Command` | `RecordOperationBatchCommand` |
+| Handler | `<NomDeLaCommande>Handler` | `RecordOperationBatchCommandHandler` |
 | Query | `Get<Objet>[For<Contexte>]Query` | `GetOperationsSinceSequenceQuery` |
 | DTO d’entrée | `<Objet>Input` | `OperationBatchInput` |
 | Ressource qui n’est pas une entité | nom de l’objet exposé | `Snapshot`, `Health` |
