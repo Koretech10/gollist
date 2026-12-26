@@ -18,6 +18,7 @@ client/
 │   ├── gollist_app.dart      # racine de l’application             ≈ Kernel.php
 │   ├── database/             # base locale drift, ses convertisseurs de colonnes et son provider Riverpod
 │   ├── domain/               # métier, par domaine (aujourd’hui core/, shopping_list/ et sync/) ≈ src/Domain/
+│   ├── repository/           # requêtes sur la base locale, par domaine ≈ src/Repository/
 │   └── ui/                   # écrans et widgets, par domaine      ≈ contrôleurs et templates Twig
 │
 ├── test/                     # tests, en miroir de lib/            ≈ tests/
@@ -130,9 +131,8 @@ Tout peut être supprimé sans risque : la commande suivante le recrée. Les paq
 
 ## Organisation à venir de `lib/`
 
-`domain/` contient les tables drift (`shopping_list/entity/` pour les listes, catégories et articles, `sync/entity/` pour la file d’opérations et l’état de l’appareil) et du Dart pur : `core/util/` (horloge, générateur d’ULID), `sync/factory/` (fabrique des horodatages hybrides), `sync/value_object/` (horodatage hybride `Hlc`), `sync/util/` (résolution des opérations par entité puis par champ, génération des positions par indexation fractionnaire), `sync/enum/` (genre d’opération, état d’une entité, décisions des résolveurs), `sync/exception/` (`InvalidHlcException` pour un HLC hors format, `HlcOverflowException` au-delà du dernier HLC représentable, `UnknownOperationKindException` pour un genre d’opération hors du protocole, `InvalidPositionException` pour une position hors format ou des voisines mal ordonnées) et `sync/repository/` (interface du repository qui garde le dernier HLC de l’appareil). Les prochains lots ajoutent à `domain/` les commandes, les handlers, d’autres exceptions et les autres règles pures de chaque domaine, puis, comme le décrit `docs/normes/client.md` §3 :
+`domain/` contient les tables drift (`shopping_list/entity/` pour les listes, catégories et articles, `sync/entity/` pour la file d’opérations et l’état de l’appareil) et du Dart pur : `core/util/` (horloge, générateur d’ULID), `sync/factory/` (fabrique des horodatages hybrides), `sync/value_object/` (horodatage hybride `Hlc`), `sync/util/` (résolution des opérations par entité puis par champ, génération des positions par indexation fractionnaire), `sync/enum/` (genre d’opération, état d’une entité, décisions des résolveurs), `sync/exception/` (`InvalidHlcException` pour un HLC hors format, `HlcOverflowException` au-delà du dernier HLC représentable, `UnknownOperationKindException` pour un genre d’opération hors du protocole, `InvalidPositionException` pour une position hors format ou des voisines mal ordonnées) et `sync/repository/` (interfaces des repositories qui gardent l’identifiant et le dernier HLC de l’appareil). Leurs implémentations drift sont dans `repository/sync/`. Les prochains lots ajoutent à `domain/` les commandes, les handlers, d’autres exceptions et les autres règles pures de chaque domaine, puis, comme le décrit `docs/normes/client.md` §3 :
 
 | Dossier | Contenu | Équivalent serveur |
 |---|---|---|
-| `repository/<domaine>/` | Requêtes sur la base locale | `src/Repository/<Domaine>/` |
 | `api/` | Client HTTP, abonnement Mercure | — |

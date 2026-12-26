@@ -97,7 +97,7 @@ lib/
 - Une table est une classe suffixée `Table` (`ItemTable`), sa classe de ligne porte le nom de l’entité (`@DataClassName('Item')`) et la table SQL celui du serveur (`tableName`, `item`). Les colonnes s’écrivent `late final TextColumn label = text()();`, une des deux formes que lit le générateur de drift.
 - Pas de clé étrangère : une liste ou une catégorie supprimée peut n’être connue que par sa pierre tombale, sans ligne, alors que ses articles sont conservés (`CLAUDE.md` §7).
 - Une colonne d’objet-valeur ou d’enum passe par un convertisseur de `database/converter/`. Ne jamais utiliser `textEnum()`, qui stocke le nom Dart du cas (§4).
-- Les repositories écrivent leurs requêtes avec le query builder de drift (`select`, `update`…), proche de celui de Doctrine ; les classes « manager » ne sont pas générées.
+- Les repositories écrivent leurs requêtes avec le query builder de drift (`select`, `update`…), proche de celui de Doctrine ; les classes « manager » ne sont pas générées. L’implémentation drift d’une interface du domaine est préfixée `Drift` (`DriftLastHlcRepository`).
 - Les dates sont stockées en texte ISO 8601 (`store_date_time_values_as_text` dans `build.yaml`), pour être relues en UTC et à la milliseconde.
 - L’interface lit la base par des requêtes observées (`watch`) et ne garde pas de copie parallèle de l’état.
 - Les handlers de commande n’écrivent jamais directement dans les tables synchronisées : ils passent tous par un même service de `domain/sync/`, qui écrit l’état local et ajoute l’opération à la file **dans la même transaction**.
