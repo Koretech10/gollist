@@ -64,4 +64,30 @@ class OperationRepository extends ServiceEntityRepository
     {
         return $this->findOneBy(['hlc' => $hlc]);
     }
+
+    /**
+     * Id de l’opération qui porte chaque HLC déjà enregistré.
+     *
+     * @param list<string> $hlcs
+     *
+     * @return array<string, string>
+     */
+    public function findIdsByHlcs(array $hlcs): array
+    {
+        /** @var list<array{id: string, hlc: Hlc}> $rows */
+        $rows = $this->createQueryBuilder('operation')
+            ->select('operation.id', 'operation.hlc')
+            ->andWhere('operation.hlc IN (:hlcs)')
+            ->setParameter('hlcs', $hlcs)
+            ->getQuery()
+            ->getArrayResult()
+        ;
+
+        $operationIdsByHlc = [];
+        foreach ($rows as $row) {
+            $operationIdsByHlc[(string) $row['hlc']] = $row['id'];
+        }
+
+        return $operationIdsByHlc;
+    }
 }

@@ -6,6 +6,7 @@ namespace App\Domain\Sync\DTO;
 
 use ApiPlatform\Metadata\ApiProperty;
 use App\Validator\ShoppingList\ItemCategoryInSameList;
+use App\Validator\Sync\UniqueOperationHlc;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\Type\GenericType;
@@ -19,6 +20,7 @@ use Symfony\Component\Validator\Constraints\Valid;
  * d’envoi, ou la partie qu’il en envoie.
  */
 #[ItemCategoryInSameList]
+#[UniqueOperationHlc]
 readonly class OperationBatchInput
 {
     /**

@@ -6,6 +6,7 @@ namespace App\Domain\Sync\Command;
 
 use App\Domain\Sync\DTO\OperationInput;
 use App\Validator\ShoppingList\ItemCategoryInSameList;
+use App\Validator\Sync\UniqueOperationHlc;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\Count;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -19,6 +20,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  * ni appliquée une seconde fois.
  */
 #[ItemCategoryInSameList]
+#[UniqueOperationHlc]
 readonly class RecordOperationBatchCommand
 {
     /**
