@@ -1,0 +1,42 @@
+import 'package:gollist/domain/sync/enum/operation_kind.dart';
+import 'package:gollist/domain/sync/value_object/hlc.dart';
+
+/// Une opération du protocole : la création d’une entité, la modification
+/// d’un de ses champs ou sa suppression.
+class Operation {
+  const Operation({
+    required this.id,
+    required this.actionId,
+    required this.authorId,
+    required this.kind,
+    required this.entityType,
+    required this.entityId,
+    required this.field,
+    required this.value,
+    required this.hlc,
+    required this.previousHlc,
+  });
+
+  final String id;
+
+  /// Commun aux opérations d’une même action de l’utilisateur (F13).
+  final String actionId;
+
+  final String authorId;
+  final OperationKind kind;
+  final String entityType;
+  final String entityId;
+
+  /// Renseigné pour une modification seulement.
+  final String? field;
+
+  /// Nouvelle valeur du champ, ou entité complète pour une création
+  /// (`Map<String, Object?>`), avec les noms du protocole. `null` pour une
+  /// suppression.
+  final Object? value;
+
+  final Hlc hlc;
+
+  /// HLC de la valeur remplacée, `null` pour une création.
+  final Hlc? previousHlc;
+}
