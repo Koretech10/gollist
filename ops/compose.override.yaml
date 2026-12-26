@@ -22,3 +22,8 @@ services:
             # Définit host.docker.internal sous Linux, pour Xdebug.
             - host.docker.internal:host-gateway
         tty: true
+
+    database:
+        ports:
+            # Accès depuis un client SQL du poste (DataGrip…), jamais depuis le réseau local.
+            - "127.0.0.1:5432:5432"
