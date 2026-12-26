@@ -8,6 +8,9 @@ use App\Domain\Sync\Command\RecordOperationBatchCommand;
 use App\Domain\Sync\Entity\Operation;
 use App\Domain\Sync\Enum\OperationKind;
 use App\Domain\Sync\Exception\InvalidHlcException;
+use App\Domain\Sync\Exception\UnknownSyncEntityTypeException;
+use App\Domain\Sync\Exception\UnknownSyncFieldException;
+use App\Domain\Sync\Service\OperationApplier;
 use App\Domain\Sync\ValueObject\Hlc;
 use App\Domain\User\Exception\UserNotFoundException;
 use App\Repository\Sync\OperationRepository;
@@ -26,6 +29,7 @@ readonly class RecordOperationBatchCommandHandler
 
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private OperationApplier $operationApplier,
         private OperationRepository $operationRepository,
         private UserRepository $userRepository,
     ) {
@@ -33,6 +37,8 @@ readonly class RecordOperationBatchCommandHandler
 
     /**
      * @throws InvalidHlcException
+     * @throws UnknownSyncEntityTypeException
+     * @throws UnknownSyncFieldException
      * @throws UserNotFoundException
      */
     public function __invoke(RecordOperationBatchCommand $command): void
@@ -60,6 +66,7 @@ readonly class RecordOperationBatchCommandHandler
             $recordedOperationIds[$knownOperation->getId()] = true;
         }
 
+        $recordedOperations = [];
         $serverSequence = $this->operationRepository->findLastServerSequence();
         foreach ($command->operations as $operationInput) {
             // Une opération renvoyée après une coupure, ou deux fois dans
@@ -69,7 +76,7 @@ readonly class RecordOperationBatchCommandHandler
             }
 
             ++$serverSequence;
-            $this->entityManager->persist(new Operation(
+            $recordedOperation = new Operation(
                 id: $operationInput->id,
                 actionId: $operationInput->actionId,
                 deviceId: $operationInput->deviceId,
@@ -82,8 +89,17 @@ readonly class RecordOperationBatchCommandHandler
                 hlc: Hlc::fromString($operationInput->hlc),
                 previousHlc: null === $operationInput->previousHlc ? null : Hlc::fromString($operationInput->previousHlc),
                 serverSequence: $serverSequence,
-            ));
+            );
+            $this->entityManager->persist($recordedOperation);
+            $recordedOperations[] = $recordedOperation;
             $recordedOperationIds[$operationInput->id] = true;
+        }
+
+        // Le journal d’abord : l’auteur d’une valeur s’y lit en base, y
+        // compris quand elle vient d’une opération du même lot.
+        $this->entityManager->flush();
+        foreach ($recordedOperations as $recordedOperation) {
+            $this->operationApplier->apply($recordedOperation);
         }
     }
 }

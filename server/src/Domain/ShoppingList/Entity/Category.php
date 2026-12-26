@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace App\Domain\ShoppingList\Entity;
 
 use App\Doctrine\Type\HlcType;
+use App\Domain\Sync\Exception\UnknownSyncFieldException;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
+use App\Repository\ShoppingList\CategoryRepository;
+use App\Validator\Sync\SyncedBoolean;
+use App\Validator\Sync\SyncedPosition;
+use App\Validator\Sync\SyncedReference;
+use App\Validator\Sync\SyncedText;
 use Doctrine\ORM\Mapping\Column;
 use Doctrine\ORM\Mapping\Entity;
 use Doctrine\ORM\Mapping\GeneratedValue;
@@ -18,7 +24,7 @@ use Doctrine\ORM\Mapping\ManyToOne;
  * Catégorie propre à une liste (F03). Sa liste et isDefault sont fixés à la
  * création : ils ne sont pas synchronisables et n’ont donc pas de HLC.
  */
-#[Entity]
+#[Entity(repositoryClass: CategoryRepository::class)]
 class Category implements SyncedEntityInterface
 {
     #[Id]
@@ -89,9 +95,37 @@ class Category implements SyncedEntityInterface
         ];
     }
 
+    public static function getValueConstraints(): array
+    {
+        return [
+            'shoppingList' => new SyncedReference(),
+            'name' => new SyncedText(),
+            'position' => new SyncedPosition(),
+            'isDefault' => new SyncedBoolean(),
+        ];
+    }
+
     public function getId(): string
     {
         return $this->id;
+    }
+
+    public function getFieldValue(string $field): string|bool
+    {
+        return match ($field) {
+            'name' => $this->name,
+            'position' => $this->position,
+            default => throw UnknownSyncFieldException::forEntityTypeAndField(self::getEntityType(), $field),
+        };
+    }
+
+    public function getFieldHlc(string $field): Hlc
+    {
+        return match ($field) {
+            'name' => $this->nameHlc,
+            'position' => $this->positionHlc,
+            default => throw UnknownSyncFieldException::forEntityTypeAndField(self::getEntityType(), $field),
+        };
     }
 
     public function getShoppingList(): ShoppingList

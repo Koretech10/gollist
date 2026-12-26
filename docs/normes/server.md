@@ -45,7 +45,8 @@ Domaines : `Core` (transversal et technique : santé du serveur, horloge, ULID�
 | `ApiProvider/` | *Providers* API Platform : lectures (`HealthProvider`) |
 | `ApiProcessor/` | *Processors* API Platform : écritures, qui dispatchent une commande |
 | `Exception/` | Exceptions du domaine |
-| `Interface/` | Interfaces que d’autres domaines implémentent (`SyncedEntityInterface` dans `Sync`, implémentée par les entités de `ShoppingList`) |
+| `Interface/` | Interfaces que d’autres domaines implémentent (`SyncedEntityInterface` et `SyncedEntityWriterInterface` dans `Sync`, implémentées par les entités et les services de `ShoppingList`) |
+| `Service/` | Services qui lisent ou écrivent en base, appelés par un handler (`OperationApplier` dans `Sync`, `ItemWriter` dans `ShoppingList`) |
 | `Util/` | Utilitaires purs : horloge dans `Core`, règles de résolution du moteur de synchronisation (`EntityResolver`, `FieldResolver`) dans `Sync` |
 | `Factory/` | Fabriques sans mémoire d’objets-valeurs (`HlcFactory` dans `Sync`) : un état qui doit durer va en base |
 | `ValueObject/` | Objets-valeurs : immuables, sans identité, valides dès leur construction et égaux à valeurs égales (`Hlc`) |
@@ -58,7 +59,7 @@ En dehors du domaine :
 |---|---|
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
-| `src/Validator/<Domaine>/` | Contraintes de validation maison et leurs validateurs, quand une contrainte a besoin d’un service (`HlcNotTooFarAhead` lit l’horloge, `AuthoredByCurrentUser` le compte connecté) ; une règle sans service reste un `#[Callback]` de la classe validée |
+| `src/Validator/<Domaine>/` | Contraintes de validation maison et leurs validateurs, quand une contrainte a besoin d’un service (`HlcNotTooFarAhead` lit l’horloge, `AuthoredByCurrentUser` le compte connecté) ; contraintes composées (`Compound`) réutilisées par plusieurs champs (`SyncedText`, `SyncedPosition`) ; une règle propre à une classe, sans service, reste un `#[Callback]` de cette classe |
 | `src/Messenger/` | Outils de Messenger communs aux domaines (`QueryBusTrait`, §6) |
 | `src/Doctrine/Type/` | Types de colonne Doctrine pour les objets-valeurs (`HlcType`), déclarés dans `config/packages/doctrine.yaml` |
 | `src/Console/Command/<Domaine>/` | Commandes console |

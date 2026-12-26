@@ -152,6 +152,8 @@ class OperationBatchReceiptTest extends WebTestCase
         yield 'auteur usurpé' => [['author' => 'usurped'], 'operations[1].author'];
         yield 'HLC en avance de plus de 5 minutes' => [['hlc' => self::buildHlc(5 * 60_000 + 1)], 'operations[1].hlc'];
         yield 'HLC mal formé' => [['hlc' => '1798020000000-0000'], 'operations[1].hlc'];
+        yield 'HLC avec un caractère nul' => [['hlc' => "1798020000000\0"], 'operations[1].hlc'];
+        yield 'identifiant avec un caractère nul' => [['entityId' => "01JFZ9B\0", 'field' => 'category', 'value' => '01JFZ9C0000000000000000001'], 'operations[1].entityId'];
         yield 'HLC d’un autre appareil' => [['hlc' => \sprintf('%d-0001-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4', self::NOW_MILLISECONDS)], 'operations[1].hlc'];
         yield 'identifiant qui n’est pas un ULID' => [['entityId' => 'article-1'], 'operations[1].entityId'];
         yield 'genre inconnu' => [['kind' => 'move'], 'operations[1].kind'];
@@ -159,11 +161,78 @@ class OperationBatchReceiptTest extends WebTestCase
         yield 'champ hors de la liste blanche' => [['field' => 'checkedBy'], 'operations[1].field'];
         yield 'modification sans champ' => [['field' => null], 'operations[1].field'];
         yield 'modification sans previousHlc' => [['previousHlc' => null], 'operations[1].previousHlc'];
-        yield 'création qui nomme un champ' => [['kind' => 'create', 'value' => ['label' => 'lait'], 'previousHlc' => null], 'operations[1].field'];
+        $itemValue = [
+            'shoppingList' => '01JFZ9A0000000000000000001',
+            'category' => '01JFZ9C0000000000000000001',
+            'label' => 'lait',
+            'isChecked' => false,
+            'position' => 'a0',
+        ];
+        $itemCreation = ['kind' => 'create', 'field' => null, 'previousHlc' => null];
+        yield 'création qui nomme un champ' => [['kind' => 'create', 'value' => $itemValue, 'previousHlc' => null], 'operations[1].field'];
         yield 'création sans l’entité complète' => [['kind' => 'create', 'field' => null, 'value' => 'lait', 'previousHlc' => null], 'operations[1].value'];
-        yield 'création avec previousHlc' => [['kind' => 'create', 'field' => null, 'value' => ['label' => 'lait']], 'operations[1].previousHlc'];
+        yield 'création sans une clé de l’entité' => [[...$itemCreation, 'value' => \array_diff_key($itemValue, ['position' => true])], 'operations[1].value[position]'];
+        yield 'création avec une clé inconnue' => [[...$itemCreation, 'value' => [...$itemValue, 'checkedBy' => 'alice']], 'operations[1].value[checkedBy]'];
+        yield 'création avec un booléen en nombre' => [[...$itemCreation, 'value' => [...$itemValue, 'isChecked' => 0]], 'operations[1].value[isChecked]'];
+        yield 'création avec une référence qui n’est pas un ULID' => [[...$itemCreation, 'value' => [...$itemValue, 'category' => 'frais']], 'operations[1].value[category]'];
+        yield 'libellé qui n’est pas un texte' => [['value' => 12], 'operations[1].value'];
+        yield 'libellé vide' => [['value' => '  '], 'operations[1].value'];
+        yield 'libellé trop long' => [['value' => \str_repeat('é', 256)], 'operations[1].value'];
+        yield 'libellé avec un caractère nul' => [['value' => "lait\0"], 'operations[1].value'];
+        yield 'case cochée à null' => [['field' => 'isChecked', 'value' => null], 'operations[1].value'];
+        yield 'position hors de l’alphabet' => [['field' => 'position', 'value' => 'a-0'], 'operations[1].value'];
+        yield 'création avec previousHlc' => [['kind' => 'create', 'field' => null, 'value' => $itemValue], 'operations[1].previousHlc'];
         yield 'suppression avec une valeur' => [['kind' => 'delete', 'field' => null], 'operations[1].value'];
         yield 'suppression sans previousHlc' => [['kind' => 'delete', 'field' => null, 'value' => null, 'previousHlc' => null], 'operations[1].previousHlc'];
+    }
+
+    public function testRejectsTwoOperationsWithTheSameHlcInABatch(): void
+    {
+        $this->pushOperations([
+            $this->buildOperation(['id' => '01JFZA00000000000000000001']),
+            $this->buildOperation(['id' => '01JFZA00000000000000000002']),
+        ]);
+
+        $this->assertRejectsTheHlcOf('operations[1].hlc');
+        self::assertSame(0, self::getContainer()->get(OperationRepository::class)->count());
+    }
+
+    public function testRejectsTheHlcOfARecordedOperation(): void
+    {
+        $this->pushOperations([$this->buildOperation(['id' => '01JFZA00000000000000000001'])]);
+
+        $this->pushOperations([
+            $this->buildOperation(['id' => '01JFZA00000000000000000002', 'hlc' => self::buildHlc(1)]),
+            $this->buildOperation(['id' => '01JFZA00000000000000000003']),
+        ]);
+
+        $this->assertRejectsTheHlcOf('operations[1].hlc');
+        self::assertSame(1, self::getContainer()->get(OperationRepository::class)->count());
+    }
+
+    public function testRejectsAnItemPutInACategoryOfAnotherList(): void
+    {
+        $creation = ['kind' => 'create', 'field' => null, 'previousHlc' => null];
+        $this->pushOperations([
+            $this->buildOperation([
+                ...$creation,
+                'id' => '01JFZA00000000000000000001',
+                'entityType' => 'Category',
+                'entityId' => '01JFZ9C0000000000000000001',
+                'value' => ['shoppingList' => '01JFZ9A0000000000000000001', 'name' => 'Frais', 'position' => 'a0', 'isDefault' => false],
+            ]),
+            $this->buildOperation([
+                ...$creation,
+                'id' => '01JFZA00000000000000000002',
+                'hlc' => self::buildHlc(1),
+                'value' => ['shoppingList' => '01JFZ9A0000000000000000002', 'category' => '01JFZ9C0000000000000000001', 'label' => 'lait', 'isChecked' => false, 'position' => 'a0'],
+            ]),
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        $violations = $this->getResponseData()['violations'] ?? null;
+        \assert(\is_array($violations) && \is_array($violations[0] ?? null));
+        self::assertSame('operations[1].value', $violations[0]['propertyPath'] ?? null);
     }
 
     public function testRejectsABatchWithoutSession(): void
@@ -173,6 +242,15 @@ class OperationBatchReceiptTest extends WebTestCase
         $this->pushOperations([$this->buildOperation([])]);
 
         self::assertResponseStatusCodeSame(401);
+    }
+
+    private function assertRejectsTheHlcOf(string $expectedPropertyPath): void
+    {
+        self::assertResponseStatusCodeSame(422);
+        $violations = $this->getResponseData()['violations'] ?? null;
+        \assert(\is_array($violations) && \is_array($violations[0] ?? null));
+        self::assertCount(1, $violations);
+        self::assertSame($expectedPropertyPath, $violations[0]['propertyPath'] ?? null);
     }
 
     /**

@@ -40,4 +40,13 @@ class SyncedEntityCatalogTest extends KernelTestCase
             }
         }
     }
+
+    public function testGivesEachWhitelistedFieldItsValueConstraint(): void
+    {
+        foreach (SyncedEntityCatalog::ENTITY_CLASSES as $entityClass) {
+            foreach ($entityClass::getSyncedFields() as $syncedField) {
+                self::assertArrayHasKey($syncedField, $entityClass::getValueConstraints(), \sprintf('%s::%s n’a pas de contrainte.', $entityClass, $syncedField));
+            }
+        }
+    }
 }

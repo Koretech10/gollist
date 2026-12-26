@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Domain\ShoppingList\Entity;
 
 use App\Doctrine\Type\HlcType;
+use App\Domain\Sync\Exception\UnknownSyncFieldException;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
+use App\Validator\Sync\SyncedBoolean;
+use App\Validator\Sync\SyncedPosition;
+use App\Validator\Sync\SyncedText;
 use Doctrine\ORM\Mapping\Column;
 use Doctrine\ORM\Mapping\Entity;
 use Doctrine\ORM\Mapping\GeneratedValue;
@@ -86,9 +90,38 @@ class ShoppingList implements SyncedEntityInterface
         ];
     }
 
+    public static function getValueConstraints(): array
+    {
+        return [
+            'name' => new SyncedText(),
+            'isArchived' => new SyncedBoolean(),
+            'position' => new SyncedPosition(),
+        ];
+    }
+
     public function getId(): string
     {
         return $this->id;
+    }
+
+    public function getFieldValue(string $field): string|bool
+    {
+        return match ($field) {
+            'name' => $this->name,
+            'isArchived' => $this->isArchived,
+            'position' => $this->position,
+            default => throw UnknownSyncFieldException::forEntityTypeAndField(self::getEntityType(), $field),
+        };
+    }
+
+    public function getFieldHlc(string $field): Hlc
+    {
+        return match ($field) {
+            'name' => $this->nameHlc,
+            'isArchived' => $this->isArchivedHlc,
+            'position' => $this->positionHlc,
+            default => throw UnknownSyncFieldException::forEntityTypeAndField(self::getEntityType(), $field),
+        };
     }
 
     public function getName(): string

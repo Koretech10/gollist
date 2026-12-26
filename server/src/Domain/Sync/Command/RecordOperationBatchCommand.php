@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Domain\Sync\Command;
 
 use App\Domain\Sync\DTO\OperationInput;
+use App\Validator\ShoppingList\ItemCategoryInSameList;
+use App\Validator\Sync\UniqueOperationHlc;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\Count;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -13,9 +15,12 @@ use Symfony\Component\Validator\Constraints\Valid;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
- * Enregistre dans le journal un lot d’opérations reçu d’un appareil. Une
- * opération déjà connue n’est pas enregistrée une seconde fois.
+ * Enregistre dans le journal un lot d’opérations reçu d’un appareil, puis
+ * les applique dans l’ordre. Une opération déjà connue n’est ni enregistrée
+ * ni appliquée une seconde fois.
  */
+#[ItemCategoryInSameList]
+#[UniqueOperationHlc]
 readonly class RecordOperationBatchCommand
 {
     /**
