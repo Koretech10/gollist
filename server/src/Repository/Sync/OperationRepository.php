@@ -78,7 +78,7 @@ class OperationRepository extends ServiceEntityRepository
     /**
      * @param list<string> $operationIds
      *
-     * @return list<Operation>
+     * @return list<Operation> par numéro de séquence croissant
      */
     public function findByIds(array $operationIds): array
     {
@@ -86,6 +86,7 @@ class OperationRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('operation')
             ->andWhere('operation.id IN (:operationIds)')
             ->setParameter('operationIds', $operationIds)
+            ->orderBy('operation.serverSequence', 'ASC')
             ->getQuery()
             ->getResult()
         ;
