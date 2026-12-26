@@ -4,6 +4,7 @@
         "^client/\\.metadata$",
         "^client/pubspec\\.lock$",
         "^client/drift_schemas/",
+        "^client/.*\\.g\\.dart$",
         "^client/android/",
         "^client/web/"
     ]

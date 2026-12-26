@@ -1,0 +1,23 @@
+import 'package:drift/drift.dart';
+import 'package:gollist/database/converter/hlc_converter.dart';
+
+/// L’état de synchronisation propre à cet appareil, jamais envoyé tel quel
+/// au serveur. La table n’a qu’une ligne, créée au premier lancement.
+@DataClassName('DeviceState')
+class DeviceStateTable extends Table {
+  @override
+  String get tableName => 'device_state';
+
+  /// Toujours 1 : la clé primaire interdit ainsi une seconde ligne. La valeur
+  /// vient du code, car SQLite ignore le DEFAULT d’une clé primaire entière.
+  late final IntColumn id = integer().clientDefault(() => 1)();
+
+  /// ULID de l’appareil, qui ne change plus une fois créé (CLAUDE.md §7).
+  late final TextColumn deviceId = text()();
+
+  /// Dernier HLC créé ou reçu, vide tant qu’il n’y en a aucun.
+  late final TextColumn lastHlc = text().map(const HlcConverter()).nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => <Column<Object>>{id};
+}
