@@ -11,6 +11,7 @@ use App\Domain\Sync\Exception\InvalidHlcException;
 use App\Domain\Sync\Exception\UnknownSyncEntityTypeException;
 use App\Domain\Sync\Exception\UnknownSyncFieldException;
 use App\Domain\Sync\Service\OperationApplier;
+use App\Domain\Sync\Service\OperationJournalLock;
 use App\Domain\Sync\ValueObject\Hlc;
 use App\Domain\User\Exception\UserNotFoundException;
 use App\Repository\Sync\OperationRepository;
@@ -21,15 +22,10 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 #[AsMessageHandler]
 readonly class RecordOperationBatchCommandHandler
 {
-    /**
-     * Clé du verrou PostgreSQL qui sérialise l’enregistrement des lots,
-     * propre à cet usage.
-     */
-    private const int SERVER_SEQUENCE_LOCK_KEY = 20261223;
-
     public function __construct(
         private EntityManagerInterface $entityManager,
         private OperationApplier $operationApplier,
+        private OperationJournalLock $operationJournalLock,
         private OperationRepository $operationRepository,
         private UserRepository $userRepository,
     ) {
@@ -43,18 +39,13 @@ readonly class RecordOperationBatchCommandHandler
      */
     public function __invoke(RecordOperationBatchCommand $command): void
     {
-        // Un lot à la fois, jusqu’à la fin de sa transaction : les numéros
-        // de séquence deviennent visibles dans l’ordre où ils sont
-        // attribués. Sans cela, un lot validé après un numéro plus grand
-        // serait sauté par le rattrapage de l’appareil qui a déjà vu ce
-        // numéro. Le verrou attend aussi un renvoi du même lot en cours.
-        // Verrou de transaction (xact) : PostgreSQL le libère de lui-même
-        // au commit ou à l’annulation de la transaction ouverte par le
-        // middleware doctrine_transaction, sans appel à pg_advisory_unlock.
-        $this->entityManager->getConnection()->executeStatement(
-            'SELECT pg_advisory_xact_lock(:lockKey)',
-            ['lockKey' => self::SERVER_SEQUENCE_LOCK_KEY],
-        );
+        // Un lot à la fois, jusqu’à la fin de sa transaction (middleware
+        // doctrine_transaction) : les numéros de séquence deviennent
+        // visibles dans l’ordre où ils sont attribués. Sans cela, un lot
+        // validé après un numéro plus grand serait sauté par le rattrapage
+        // de l’appareil qui a déjà vu ce numéro. Le verrou attend aussi un
+        // renvoi du même lot en cours.
+        $this->operationJournalLock->acquireForWriting();
 
         $author = $this->userRepository->getById($command->authorId);
         $operationIds = [];
