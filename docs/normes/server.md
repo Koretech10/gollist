@@ -121,7 +121,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
   - Une **query** demande une donnée, nommée `Get…Query` (§3). Elle est dispatchée sur `query.bus` et traitée par un seul handler. Ce *QueryHandler* renvoie le résultat de sa lecture et ne modifie **rien** : la rejouer ne change pas l’état.
   - Une query sert dès que le résultat **n’est pas une entité** : DTO, agrégat, compteur, données assemblées ou calculées. Une entité renvoyée telle quelle se lit par son repository (`getByX()`, `findOneByX()`), sans query. Les deux ne s’opposent pas : un *QueryHandler* lit souvent par un repository, qui porte la requête Doctrine, puis met le résultat en forme.
   - Une entité lue hors d’une commande (*provider*, *QueryHandler*) n’est jamais modifiée ni persistée : toute écriture passe par une commande.
-- La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
+- La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée. Le handler qui enregistre dispatche pour cela une commande de publication avec `DispatchAfterCurrentBusStamp` : elle ne part qu’une fois la transaction validée. Les sujets sont dans `MercureTopics`.
 
 Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger déclare lui-même cet alias pour chaque bus, nommé d’après lui (`query.bus` → `$queryBus`), sauf pour le bus par défaut. Le bus par défaut est donc `message.bus`, qui n’est jamais utilisé : `command.bus` et `query.bus` ont chacun leur alias, sans rien déclarer dans `config/services.yaml`. Une classe qui dispatche une query utilise `QueryBusTrait` (`src/Messenger/`), le `HandleTrait` de Messenger appliqué à `$queryBus` : sa méthode `query()` renvoie le résultat de l’unique handler, ou relance son exception sans l’enveloppe de Messenger. Le `HandleTrait` lui-même n’est pas utilisé, puisqu’il impose la propriété `$messageBus`.
 
@@ -169,7 +169,7 @@ Nommage des bus injectés :
 
 - Deux rôles seulement : `ROLE_USER` et `ROLE_ADMIN` (qui inclut `ROLE_USER`). Aucun autre rôle.
 - Mots de passe : `password_hashers` en `auto` (bcrypt ou Argon2).
-- Jetons de session révocables. Un compte désactivé est refusé **à chaque requête** (`UserChecker`), ses jetons sont invalidés et ses abonnements Mercure coupés.
+- Jetons de session révocables. Un compte désactivé est refusé **à chaque requête** (`UserChecker`), ses jetons sont invalidés et ses abonnements Mercure coupés à l’expiration du jeton d’abonnement, 10 minutes au plus.
 - Liens d’invitation à usage unique ; pas d’inscription libre.
 - Mercure : uniquement des mises à jour privées, accessibles avec un jeton d’abonnement émis par l’API.
 
@@ -200,7 +200,7 @@ Nommage des bus injectés :
 ## 13. Tests
 
 - PHPUnit dans `tests/`, en miroir de `src/`, pour les classes de test (`*Test.php`) seulement.
-- Les utilitaires de test (lecture des scénarios partagés, implémentations factices…) vivent dans `tests/Helper/` (espace de noms `App\Tests\Helper`), hors du miroir, et ne contiennent que leurs propres tests, comme `test/helpers/` côté client (`client.md` §9). Ils s’y rangent comme dans le domaine : un objet-valeur va dans `tests/Helper/ValueObject/`. Un utilitaire dont une erreur fausserait d’autres tests, comme la lecture des scénarios partagés, a son test à côté de lui (`JsonScenarioTest.php` à côté de `JsonScenario.php`).
+- Les utilitaires de test (lecture des scénarios partagés, implémentations factices…) vivent dans `tests/Helper/` (espace de noms `App\Tests\Helper`), hors du miroir, et ne contiennent que leurs propres tests, comme `test/helpers/` côté client (`client.md` §9). Ils s’y rangent comme dans le domaine : un objet-valeur va dans `tests/Helper/ValueObject/`. Un utilitaire dont une erreur fausserait d’autres tests, comme la lecture des scénarios partagés, a son test à côté de lui (`JsonScenarioTest.php` à côté de `JsonScenario.php`). `RecordingHub` remplace le hub Mercure dans tous les tests (`config/services.yaml`) et garde les messages publiés.
 - Les tests qui jouent les scénarios partagés (`commun.md` §3.2) vérifient un contrat commun au PHP et au Dart, pas une classe : ils font exception au miroir et vivent dans `tests/Shared/Scenario/<Domaine>/` (espace de noms `App\Tests\Shared\Scenario\<Domaine>`), en miroir de `shared/scenarios/<domaine>/`.
 - Méthodes en camelCase préfixées par `test` (`testRejectsAnOperationOnADeletedItem`).
 - Assertions statiques : `self::assertSame()`.
