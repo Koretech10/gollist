@@ -30,9 +30,9 @@ Application de `commun.md` §1.8 au Dart :
 - Types déclarés sur toutes les signatures publiques et les propriétés ; l’inférence (`final`) seulement pour une variable locale dont le type se lit à droite du `=`.
 - `async` / `await` plutôt que `.then()`. Les `Stream` se limitent aux requêtes observées de drift et à l’abonnement Mercure.
 - Une boucle `for` ou un `if` plutôt qu’une chaîne de plus de deux `map` / `where` / `fold`, ou qu’un ternaire imbriqué. Les `if` et `for` dans les listes de widgets restent permis (usage normal de Flutter).
-- Pas de cascade `..` hors des constructions d’objets simples ; pas de méthode d’extension, de surcharge d’opérateur (sauf `==` et `hashCode`), de mixin (sauf ceux imposés par Flutter) ni de `late` sans nécessité justifiée.
+- Pas de cascade `..` hors des constructions d’objets simples ; pas de méthode d’extension, de surcharge d’opérateur (sauf `==` et `hashCode`), de mixin (sauf ceux imposés par Flutter) ni de `late` sans nécessité justifiée (les colonnes d’une table drift en sont une, §5).
 - Un constructeur nommé est une aide à la création d’un objet, comme un constructeur statique nommé en PHP : depuis un autre format (`Operation.fromJson()`, `Hlc.fromString()`) ou pour un cas précis (`InvalidHlcException.forCounter()`, §3). Une classe de `factory/` (§3) est autre chose : un service qui crée des objets-valeurs.
-- Pas de getter calculé (`int get foo`) : une valeur calculée s’obtient par une méthode (`int getFoo()`). Seuls les getters imposés par le SDK ou une bibliothèque en sont exemptés (`hashCode`, `schemaVersion` de drift), et s’écrivent avec un corps complet `{ return …; }`, pas avec `=>`.
+- Pas de getter calculé (`int get foo`) : une valeur calculée s’obtient par une méthode (`int getFoo()`). Seuls les getters imposés par le SDK ou une bibliothèque en sont exemptés (`hashCode`, `migration` de drift), et s’écrivent avec un corps complet `{ return …; }`, pas avec `=>`. Exception : `schemaVersion`, `tableName` et `primaryKey`, que le générateur de drift ne lit qu’avec `=>`.
 - Pas de génération de code hors drift sans validation (pas de `freezed`, `json_serializable`…) : `copyWith`, `fromJson` et `toJson` s’écrivent à la main.
 
 ## 3. Organisation de `lib/`
@@ -62,6 +62,7 @@ lib/
 │   └── user/
 ├── repository/<domaine>/     # requêtes drift (équivalent des repositories Doctrine)
 ├── database/                 # base drift : déclaration, migrations du schéma local
+│   └── converter/            # types de colonne (équivalent de src/Doctrine/Type/) : HlcConverter
 ├── api/                      # transport : client HTTP, abonnement Mercure
 └── ui/<domaine>/             # écrans et widgets (rôle des contrôleurs) ; plus core/ (thème, écrans transversaux), help/ et onboarding/
 ```
@@ -93,6 +94,11 @@ lib/
 ## 5. Base locale (drift)
 
 - Les tables reprennent les entités du serveur et leurs champs de synchronisation (une colonne `<champ>Hlc` par champ synchronisé, `deletedAt` et `deletedHlc`, voir `CLAUDE.md` §7).
+- Une table est une classe suffixée `Table` (`ItemTable`), sa classe de ligne porte le nom de l’entité (`@DataClassName('Item')`) et la table SQL celui du serveur (`tableName`, `item`). Les colonnes s’écrivent `late final TextColumn label = text()();`, une des deux formes que lit le générateur de drift.
+- Pas de clé étrangère : une liste ou une catégorie supprimée peut n’être connue que par sa pierre tombale, sans ligne, alors que ses articles sont conservés (`CLAUDE.md` §7).
+- Une colonne d’objet-valeur ou d’enum passe par un convertisseur de `database/converter/`. Ne jamais utiliser `textEnum()`, qui stocke le nom Dart du cas (§4).
+- Les repositories écrivent leurs requêtes avec le query builder de drift (`select`, `update`…), proche de celui de Doctrine ; les classes « manager » ne sont pas générées. L’implémentation drift d’une interface du domaine est préfixée `Drift` (`DriftLastHlcRepository`).
+- Les dates sont stockées en texte ISO 8601 (`store_date_time_values_as_text` dans `build.yaml`), pour être relues en UTC et à la milliseconde.
 - L’interface lit la base par des requêtes observées (`watch`) et ne garde pas de copie parallèle de l’état.
 - Les handlers de commande n’écrivent jamais directement dans les tables synchronisées : ils passent tous par un même service de `domain/sync/`, qui écrit l’état local et ajoute l’opération à la file **dans la même transaction**.
 - Toute modification du schéma local incrémente `schemaVersion` et ajoute une étape de migration testée. Une migration ne perd jamais la file d’opérations.

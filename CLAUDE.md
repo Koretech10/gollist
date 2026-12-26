@@ -98,7 +98,7 @@ Une commande n’est ajoutée au `Makefile`, aux hooks et à ce paragraphe que d
 | `make client-lint` | Vérifie le client sans les tests, avec le Flutter du poste : format (`dart format`), analyse statique (`flutter analyze --fatal-infos`). Lancé par le hook pre-commit quand un commit touche `client/`. |
 | `make client-check` | Vérifie le client : `make client-lint`, puis tests (`flutter test`). |
 | `make client-fix` | Corrige le format du client (`dart format`). |
-| `make client-gen` | Génère le code drift du client (`*.g.dart`), le schéma de chaque version de la base locale (`client/drift_schemas/`) et les outils des tests de migration. Refuse un schéma modifié sans nouvelle `schemaVersion`. À lancer après toute modification d’une table ou de la base ; les fichiers produits sont commités avec leur source. |
+| `make client-gen` | Génère le code drift du client (`*.g.dart`), les outils des étapes de migration (`gollist_database.steps.dart`), le schéma de chaque version de la base locale (`client/drift_schemas/`) et les outils des tests de migration. Refuse un schéma modifié sans nouvelle `schemaVersion`. À lancer après toute modification d’une table ou de la base ; les fichiers produits sont commités avec leur source. |
 
 ---
 

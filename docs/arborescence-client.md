@@ -16,8 +16,9 @@ client/
 ├── lib/                      # le code de l’application            ≈ src/
 │   ├── main.dart             # point d’entrée                      ≈ public/index.php
 │   ├── gollist_app.dart      # racine de l’application             ≈ Kernel.php
-│   ├── database/             # base locale drift et son provider Riverpod
-│   ├── domain/               # métier, par domaine (aujourd’hui core/ et sync/) ≈ src/Domain/
+│   ├── database/             # base locale drift, ses convertisseurs de colonnes et son provider Riverpod
+│   ├── domain/               # métier, par domaine (aujourd’hui core/, shopping_list/ et sync/) ≈ src/Domain/
+│   ├── repository/           # requêtes sur la base locale, par domaine ≈ src/Repository/
 │   └── ui/                   # écrans et widgets, par domaine      ≈ contrôleurs et templates Twig
 │
 ├── test/                     # tests, en miroir de lib/            ≈ tests/
@@ -51,7 +52,7 @@ La comparaison avec Doctrine vaut pour l’emplacement des fichiers, pas pour le
 - Pas de relations chargées à la demande : les jointures s’écrivent dans la requête.
 - Une requête observée (`watch`) renvoie un flux mis à jour à chaque changement de la base : c’est ainsi que l’interface se rafraîchit.
 
-Toute modification d’une table incrémente `schemaVersion` et ajoute une étape de migration (`docs/normes/client.md` §5). `make client-gen` garde dans `drift_schemas/` le schéma de chaque version, et refuse un schéma modifié sans nouvelle version. Les étapes de migration elles-mêmes s’écrivent dans `lib/database/`, comme les migrations Doctrine, mais entièrement à la main : aucun outil ne calcule le diff comme `make:migration` ; un test de migration vérifie que la base de chaque version a bien le schéma attendu.
+Toute modification d’une table incrémente `schemaVersion` et ajoute une étape de migration (`docs/normes/client.md` §5). `make client-gen` garde dans `drift_schemas/` le schéma de chaque version, et refuse un schéma modifié sans nouvelle version. Les étapes de migration elles-mêmes s’écrivent dans `GollistDatabase` (`from1To2`…), l’équivalent des migrations Doctrine, mais à la main : aucun outil ne calcule le diff comme `make:migration`. `gollist_database.steps.dart`, généré, leur donne le schéma figé de chaque version ; un test de migration vérifie que la base de chaque version a bien le schéma attendu.
 
 ## Les tests sont dans `test/`
 
@@ -130,9 +131,8 @@ Tout peut être supprimé sans risque : la commande suivante le recrée. Les paq
 
 ## Organisation à venir de `lib/`
 
-`domain/` ne contient encore que du Dart pur : `core/util/` (horloge, générateur d’ULID), `sync/factory/` (fabrique des horodatages hybrides), `sync/value_object/` (horodatage hybride `Hlc`), `sync/util/` (résolution des opérations par entité puis par champ, génération des positions par indexation fractionnaire), `sync/enum/` (genre d’opération, état d’une entité, décisions des résolveurs), `sync/exception/` (`InvalidHlcException` pour un HLC hors format, `HlcOverflowException` au-delà du dernier HLC représentable, `InvalidPositionException` pour une position hors format ou des voisines mal ordonnées) et `sync/repository/` (interface du repository qui garde le dernier HLC de l’appareil ; son implémentation drift arrive au lot 3). Les prochains lots y ajoutent les commandes, les handlers, d’autres exceptions et les autres règles pures de chaque domaine, puis, comme le décrit `docs/normes/client.md` §3 :
+`domain/` contient les tables drift (`shopping_list/entity/` pour les listes, catégories et articles, `sync/entity/` pour la file d’opérations et l’état de l’appareil) et du Dart pur : `core/util/` (horloge, générateur d’ULID), `sync/factory/` (fabrique des horodatages hybrides), `sync/value_object/` (horodatage hybride `Hlc`), `sync/util/` (résolution des opérations par entité puis par champ, génération des positions par indexation fractionnaire), `sync/enum/` (genre d’opération, état d’une entité, décisions des résolveurs), `sync/exception/` (`InvalidHlcException` pour un HLC hors format, `HlcOverflowException` au-delà du dernier HLC représentable, `UnknownOperationKindException` pour un genre d’opération hors du protocole, `InvalidPositionException` pour une position hors format ou des voisines mal ordonnées) et `sync/repository/` (interfaces des repositories qui gardent l’identifiant et le dernier HLC de l’appareil). Leurs implémentations drift sont dans `repository/sync/`. Les prochains lots ajoutent à `domain/` les commandes, les handlers, d’autres exceptions et les autres règles pures de chaque domaine, puis, comme le décrit `docs/normes/client.md` §3 :
 
 | Dossier | Contenu | Équivalent serveur |
 |---|---|---|
-| `repository/<domaine>/` | Requêtes sur la base locale | `src/Repository/<Domaine>/` |
 | `api/` | Client HTTP, abonnement Mercure | — |

@@ -12,9 +12,11 @@ targets:
                         gollist_database: lib/database/gollist_database.dart
                     schema_dir: drift_schemas/
                     test_dir: test/database/
-                    # Pas de classes « manager » : tant que la base n'a
-                    # aucune table, celle que drift génère déclare un champ
-                    # jamais lu, que « flutter analyze » refuse. Le choix
-                    # entre les managers et le query builder se fera avec
-                    # les premières tables (lot 3 du plan).
+                    # Pas de classes « manager » : les repositories écrivent
+                    # leurs requêtes avec le query builder
+                    # (docs/normes/client.md §5).
                     generate_manager: false
+                    # Dates en texte ISO 8601, relues en UTC. Par défaut,
+                    # drift les tronque à la seconde et les relit dans le
+                    # fuseau de l'appareil (docs/normes/commun.md §2).
+                    store_date_time_values_as_text: true

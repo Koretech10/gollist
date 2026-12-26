@@ -12,3 +12,6 @@ analyzer:
         - build/**
         - android/**
         - web/**
+        # Schémas de test générés par drift_dev, qui ne respectent pas
+        # strict-raw-types.
+        - test/database/**/generated/**
