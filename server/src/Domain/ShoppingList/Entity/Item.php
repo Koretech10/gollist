@@ -108,6 +108,16 @@ class Item implements SyncedEntityInterface
         return 'Item';
     }
 
+    public static function getSyncedFields(): array
+    {
+        return [
+            'category',
+            'label',
+            'isChecked',
+            'position',
+        ];
+    }
+
     public function getId(): string
     {
         return $this->id;

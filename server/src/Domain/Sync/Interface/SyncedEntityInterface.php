@@ -19,6 +19,14 @@ interface SyncedEntityInterface
      */
     public static function getEntityType(): string;
 
+    /**
+     * Liste blanche des champs qu’une opération peut modifier (commun.md
+     * §2) : chacun a sa colonne <champ>_hlc (CLAUDE.md §7).
+     *
+     * @return list<string>
+     */
+    public static function getSyncedFields(): array;
+
     public function getId(): string;
 
     public function getDeletedAt(): ?\DateTimeImmutable;

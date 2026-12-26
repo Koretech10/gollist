@@ -16,7 +16,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 - Fonctions natives préfixées d’un antislash : `\sprintf()`, `\array_map()`, `\str_starts_with()`.
 - Chaînes composées par `\sprintf()`, jamais par concaténation avec `.` : `\sprintf('%s-%s', $prefix, $deviceId)`, pas `$prefix.'-'.$deviceId`.
 - Virgule finale sur toutes les listes multi-lignes (arguments, paramètres, tableaux).
-- Promotion de propriétés dans les constructeurs, sauf dans les entités (§4) ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries).
+- Promotion de propriétés dans les constructeurs, sauf dans les entités (§4) ; `readonly` dès que possible (classe `readonly` pour les handlers, services, DTO, commandes et queries). Exception : un validateur de contrainte hérite de `ConstraintValidator`, dont la propriété `$context` est modifiable ; seules ses dépendances injectées sont `readonly`.
 - Pas de classe `final` : réservé aux bibliothèques, pas au code applicatif.
 - Constantes typées : `public const int MAX_COUNTER = 9999;` (`Hlc`).
 - `match` plutôt que `switch`.
@@ -58,6 +58,8 @@ En dehors du domaine :
 |---|---|
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
+| `src/Validator/<Domaine>/` | Contraintes de validation maison et leurs validateurs, quand une contrainte a besoin d’un service (`HlcNotTooFarAhead` lit l’horloge, `AuthoredByCurrentUser` le compte connecté) ; une règle sans service reste un `#[Callback]` de la classe validée |
+| `src/Messenger/` | Outils de Messenger communs aux domaines (`QueryBusTrait`, §6) |
 | `src/Doctrine/Type/` | Types de colonne Doctrine pour les objets-valeurs (`HlcType`), déclarés dans `config/packages/doctrine.yaml` |
 | `src/Console/Command/<Domaine>/` | Commandes console |
 | `src/Migrations/` | Migrations Doctrine (§11) |
@@ -68,8 +70,8 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 
 | Élément | Convention | Exemple |
 |---|---|---|
-| Commande | `<Verbe><Objet>Command` | `ApplyOperationBatchCommand` |
-| Handler | `<NomDeLaCommande>Handler` | `ApplyOperationBatchCommandHandler` |
+| Commande | `<Verbe><Objet>Command` | `RecordOperationBatchCommand` |
+| Handler | `<NomDeLaCommande>Handler` | `RecordOperationBatchCommandHandler` |
 | Query | `Get<Objet>[For<Contexte>]Query` | `GetOperationsSinceSequenceQuery` |
 | DTO d’entrée | `<Objet>Input` | `OperationBatchInput` |
 | Ressource qui n’est pas une entité | nom de l’objet exposé | `Snapshot`, `Health` |
@@ -112,7 +114,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
 - Une commande est une `readonly class` à propriétés promues, construite par le *processor* à partir du DTO d’entrée validé (ou par une commande console, un gestionnaire du pare-feu). L’auteur y est passé explicitement depuis l’utilisateur authentifié.
 - Contraintes de validation (`#[NotBlank]`, `#[Ulid]`…) **sur le DTO d’entrée**, déclaré par l’option `input` de l’opération : API Platform le désérialise et le valide avant d’appeler le *processor*.
 - Une commande porte aussi ses propres contraintes, quelle que soit son origine (*processor*, console) : `#[NotBlank]` sur chaque chaîne obligatoire, contraintes de classe pour ce qui dépend de la base (`#[UniqueEntity(entityClass: …)]` pour un identifiant déjà utilisé). Le middleware `validation` de `command.bus` les vérifie avant le handler et lève `ValidationFailedException` : le handler ne refait pas ces vérifications.
-- Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
+- Handler : `#[AsMessageHandler]` (**obligatoire** : sans lui le handler n’est pas enregistré, et rien ne le signale avant l’exécution), sans option `bus` : c’est le bus qui dispatche le message qui le définit. Classe `readonly`, une seule méthode `__invoke()` typée. Aucune déclaration de service en YAML.
 - **CQRS** : une écriture est une commande, une lecture une query, jamais les deux à la fois.
   - Une **commande** exprime l’intention de modifier l’état, nommée par un verbe à l’impératif (`CreateUserCommand`). Elle est dispatchée sur `command.bus` et traitée par un seul handler. Ce *CommandHandler* modifie l’état et ne renvoie **rien** : `__invoke()` renvoie `void`, et un échec se signale par une exception. Une valeur dont l’appelant a besoin ensuite (identifiant, jeton de session) est générée par l’appelant et passée dans la commande, comme les ULID générés par le client ; s’il lui faut d’autres données, il les relit ensuite (repository ou query).
   - Une **query** demande une donnée, nommée `Get…Query` (§3). Elle est dispatchée sur `query.bus` et traitée par un seul handler. Ce *QueryHandler* renvoie le résultat de sa lecture et ne modifie **rien** : la rejouer ne change pas l’état.
@@ -120,7 +122,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
   - Une entité lue hors d’une commande (*provider*, *QueryHandler*) n’est jamais modifiée ni persistée : toute écriture passe par une commande.
 - La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
 
-Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger ne nomme pas son bus par défaut : `config/services.yaml` déclare l’alias de `$commandBus`.
+Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger déclare lui-même cet alias pour chaque bus, nommé d’après lui (`query.bus` → `$queryBus`), sauf pour le bus par défaut. Le bus par défaut est donc `message.bus`, qui n’est jamais utilisé : `command.bus` et `query.bus` ont chacun leur alias, sans rien déclarer dans `config/services.yaml`. Une classe qui dispatche une query utilise `QueryBusTrait` (`src/Messenger/`), le `HandleTrait` de Messenger appliqué à `$queryBus` : sa méthode `query()` renvoie le résultat de l’unique handler. Le `HandleTrait` lui-même n’est pas utilisé, puisqu’il impose la propriété `$messageBus`.
 
 Nommage des bus injectés :
 
