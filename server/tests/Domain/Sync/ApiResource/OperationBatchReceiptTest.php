@@ -159,9 +159,27 @@ class OperationBatchReceiptTest extends WebTestCase
         yield 'champ hors de la liste blanche' => [['field' => 'checkedBy'], 'operations[1].field'];
         yield 'modification sans champ' => [['field' => null], 'operations[1].field'];
         yield 'modification sans previousHlc' => [['previousHlc' => null], 'operations[1].previousHlc'];
-        yield 'création qui nomme un champ' => [['kind' => 'create', 'value' => ['label' => 'lait'], 'previousHlc' => null], 'operations[1].field'];
+        $itemValue = [
+            'shoppingList' => '01JFZ9A0000000000000000001',
+            'category' => '01JFZ9C0000000000000000001',
+            'label' => 'lait',
+            'isChecked' => false,
+            'position' => 'a0',
+        ];
+        $itemCreation = ['kind' => 'create', 'field' => null, 'previousHlc' => null];
+        yield 'création qui nomme un champ' => [['kind' => 'create', 'value' => $itemValue, 'previousHlc' => null], 'operations[1].field'];
         yield 'création sans l’entité complète' => [['kind' => 'create', 'field' => null, 'value' => 'lait', 'previousHlc' => null], 'operations[1].value'];
-        yield 'création avec previousHlc' => [['kind' => 'create', 'field' => null, 'value' => ['label' => 'lait']], 'operations[1].previousHlc'];
+        yield 'création sans une clé de l’entité' => [[...$itemCreation, 'value' => \array_diff_key($itemValue, ['position' => true])], 'operations[1].value[position]'];
+        yield 'création avec une clé inconnue' => [[...$itemCreation, 'value' => [...$itemValue, 'checkedBy' => 'alice']], 'operations[1].value[checkedBy]'];
+        yield 'création avec un booléen en nombre' => [[...$itemCreation, 'value' => [...$itemValue, 'isChecked' => 0]], 'operations[1].value[isChecked]'];
+        yield 'création avec une référence qui n’est pas un ULID' => [[...$itemCreation, 'value' => [...$itemValue, 'category' => 'frais']], 'operations[1].value[category]'];
+        yield 'libellé qui n’est pas un texte' => [['value' => 12], 'operations[1].value'];
+        yield 'libellé vide' => [['value' => '  '], 'operations[1].value'];
+        yield 'libellé trop long' => [['value' => \str_repeat('é', 256)], 'operations[1].value'];
+        yield 'libellé avec un caractère nul' => [['value' => "lait\0"], 'operations[1].value'];
+        yield 'case cochée à null' => [['field' => 'isChecked', 'value' => null], 'operations[1].value'];
+        yield 'position hors de l’alphabet' => [['field' => 'position', 'value' => 'a-0'], 'operations[1].value'];
+        yield 'création avec previousHlc' => [['kind' => 'create', 'field' => null, 'value' => $itemValue], 'operations[1].previousHlc'];
         yield 'suppression avec une valeur' => [['kind' => 'delete', 'field' => null], 'operations[1].value'];
         yield 'suppression sans previousHlc' => [['kind' => 'delete', 'field' => null, 'value' => null, 'previousHlc' => null], 'operations[1].previousHlc'];
     }

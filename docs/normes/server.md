@@ -58,7 +58,7 @@ En dehors du domaine :
 |---|---|
 | `src/Repository/<Domaine>/` | Repositories Doctrine |
 | `src/Security/` | Authentification, `UserChecker`, voters éventuels |
-| `src/Validator/<Domaine>/` | Contraintes de validation maison et leurs validateurs, quand une contrainte a besoin d’un service (`HlcNotTooFarAhead` lit l’horloge, `AuthoredByCurrentUser` le compte connecté) ; une règle sans service reste un `#[Callback]` de la classe validée |
+| `src/Validator/<Domaine>/` | Contraintes de validation maison et leurs validateurs, quand une contrainte a besoin d’un service (`HlcNotTooFarAhead` lit l’horloge, `AuthoredByCurrentUser` le compte connecté) ; contraintes composées (`Compound`) réutilisées par plusieurs champs (`SyncedText`, `SyncedPosition`) ; une règle propre à une classe, sans service, reste un `#[Callback]` de cette classe |
 | `src/Messenger/` | Outils de Messenger communs aux domaines (`QueryBusTrait`, §6) |
 | `src/Doctrine/Type/` | Types de colonne Doctrine pour les objets-valeurs (`HlcType`), déclarés dans `config/packages/doctrine.yaml` |
 | `src/Console/Command/<Domaine>/` | Commandes console |

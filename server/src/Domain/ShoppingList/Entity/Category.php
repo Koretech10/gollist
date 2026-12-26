@@ -7,6 +7,10 @@ namespace App\Domain\ShoppingList\Entity;
 use App\Doctrine\Type\HlcType;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
+use App\Validator\Sync\SyncedBoolean;
+use App\Validator\Sync\SyncedPosition;
+use App\Validator\Sync\SyncedReference;
+use App\Validator\Sync\SyncedText;
 use Doctrine\ORM\Mapping\Column;
 use Doctrine\ORM\Mapping\Entity;
 use Doctrine\ORM\Mapping\GeneratedValue;
@@ -86,6 +90,16 @@ class Category implements SyncedEntityInterface
         return [
             'name',
             'position',
+        ];
+    }
+
+    public static function getValueConstraints(): array
+    {
+        return [
+            'shoppingList' => new SyncedReference(),
+            'name' => new SyncedText(),
+            'position' => new SyncedPosition(),
+            'isDefault' => new SyncedBoolean(),
         ];
     }
 

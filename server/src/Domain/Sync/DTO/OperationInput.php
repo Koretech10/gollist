@@ -6,19 +6,22 @@ namespace App\Domain\Sync\DTO;
 
 use App\Domain\Sync\Enum\OperationKind;
 use App\Domain\Sync\Exception\InvalidHlcException;
+use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\Util\SyncedEntityCatalog;
 use App\Domain\Sync\ValueObject\Hlc;
 use App\Validator\Sync\AuthoredByCurrentUser;
 use App\Validator\Sync\HlcNotTooFarAhead;
+use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Callback;
+use Symfony\Component\Validator\Constraints\Collection;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Ulid;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * Une opération d’un lot envoyé par un appareil, au format du protocole.
- * Ses contraintes vérifient sa forme ; le contenu de value (type de chaque
- * champ, catégorie de la même liste) est vérifié à son application.
+ * Ses contraintes vérifient sa forme et le contenu de value, sans lire la
+ * base.
  */
 readonly class OperationInput
 {
@@ -72,7 +75,8 @@ readonly class OperationInput
             return;
         }
 
-        if (null === SyncedEntityCatalog::findEntityClass($this->entityType)) {
+        $entityClass = SyncedEntityCatalog::findEntityClass($this->entityType);
+        if (null === $entityClass) {
             if ('' !== $this->entityType) {
                 $context->buildViolation(\sprintf('Le type d’entité « %s » n’est pas synchronisé.', $this->entityType))
                     ->atPath('entityType')
@@ -84,8 +88,8 @@ readonly class OperationInput
         }
 
         match ($kind) {
-            OperationKind::CREATE => $this->validateCreation($context),
-            OperationKind::UPDATE => $this->validateUpdate($context),
+            OperationKind::CREATE => $this->validateCreation($context, $entityClass),
+            OperationKind::UPDATE => $this->validateUpdate($context, $entityClass),
             OperationKind::DELETE => $this->validateDeletion($context),
         };
     }
@@ -123,7 +127,10 @@ readonly class OperationInput
         }
     }
 
-    private function validateCreation(ExecutionContextInterface $context): void
+    /**
+     * @param class-string<SyncedEntityInterface> $entityClass
+     */
+    private function validateCreation(ExecutionContextInterface $context, string $entityClass): void
     {
         $this->expectNoField($context);
         // Une création porte l’objet complet : un objet JSON, jamais une
@@ -133,6 +140,12 @@ readonly class OperationInput
                 ->atPath('value')
                 ->addViolation()
             ;
+        } else {
+            $this->validateValue($context, new Collection(
+                fields: $entityClass::getValueConstraints(),
+                extraFieldsMessage: \sprintf('La clé {{ field }} n’existe pas dans la création de %s.', $this->entityType),
+                missingFieldsMessage: \sprintf('La clé {{ field }} manque dans la création de %s.', $this->entityType),
+            ));
         }
         if (null !== $this->previousHlc) {
             $context->buildViolation('Une création ne remplace aucune valeur : previousHlc doit être vide.')
@@ -142,7 +155,10 @@ readonly class OperationInput
         }
     }
 
-    private function validateUpdate(ExecutionContextInterface $context): void
+    /**
+     * @param class-string<SyncedEntityInterface> $entityClass
+     */
+    private function validateUpdate(ExecutionContextInterface $context, string $entityClass): void
     {
         if (null === $this->field) {
             $context->buildViolation('Une modification nomme le champ modifié.')
@@ -154,6 +170,8 @@ readonly class OperationInput
                 ->atPath('field')
                 ->addViolation()
             ;
+        } else {
+            $this->validateValue($context, $entityClass::getValueConstraints()[$this->field]);
         }
         $this->expectPreviousHlc($context, 'Une modification porte le HLC de la valeur qu’elle remplace.');
     }
@@ -168,6 +186,15 @@ readonly class OperationInput
             ;
         }
         $this->expectPreviousHlc($context, 'Une suppression porte le plus récent HLC de l’entité connu de son auteur.');
+    }
+
+    private function validateValue(ExecutionContextInterface $context, Constraint $valueConstraint): void
+    {
+        $context->getValidator()
+            ->inContext($context)
+            ->atPath('value')
+            ->validate($this->value, $valueConstraint)
+        ;
     }
 
     private function expectNoField(ExecutionContextInterface $context): void

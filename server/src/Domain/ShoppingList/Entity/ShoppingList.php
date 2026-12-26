@@ -7,6 +7,9 @@ namespace App\Domain\ShoppingList\Entity;
 use App\Doctrine\Type\HlcType;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
+use App\Validator\Sync\SyncedBoolean;
+use App\Validator\Sync\SyncedPosition;
+use App\Validator\Sync\SyncedText;
 use Doctrine\ORM\Mapping\Column;
 use Doctrine\ORM\Mapping\Entity;
 use Doctrine\ORM\Mapping\GeneratedValue;
@@ -83,6 +86,15 @@ class ShoppingList implements SyncedEntityInterface
             'name',
             'isArchived',
             'position',
+        ];
+    }
+
+    public static function getValueConstraints(): array
+    {
+        return [
+            'name' => new SyncedText(),
+            'isArchived' => new SyncedBoolean(),
+            'position' => new SyncedPosition(),
         ];
     }
 

@@ -8,6 +8,10 @@ use App\Doctrine\Type\HlcType;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
 use App\Domain\User\Entity\User;
+use App\Validator\Sync\SyncedBoolean;
+use App\Validator\Sync\SyncedPosition;
+use App\Validator\Sync\SyncedReference;
+use App\Validator\Sync\SyncedText;
 use Doctrine\ORM\Mapping\Column;
 use Doctrine\ORM\Mapping\Entity;
 use Doctrine\ORM\Mapping\GeneratedValue;
@@ -115,6 +119,17 @@ class Item implements SyncedEntityInterface
             'label',
             'isChecked',
             'position',
+        ];
+    }
+
+    public static function getValueConstraints(): array
+    {
+        return [
+            'shoppingList' => new SyncedReference(),
+            'category' => new SyncedReference(),
+            'label' => new SyncedText(),
+            'isChecked' => new SyncedBoolean(),
+            'position' => new SyncedPosition(),
         ];
     }
 

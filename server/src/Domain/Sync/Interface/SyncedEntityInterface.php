@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sync\Interface;
 
 use App\Domain\Sync\ValueObject\Hlc;
+use Symfony\Component\Validator\Constraint;
 
 /**
  * Entité synchronisée par opérations : identifiée par un ULID généré sur
@@ -26,6 +27,15 @@ interface SyncedEntityInterface
      * @return list<string>
      */
     public static function getSyncedFields(): array;
+
+    /**
+     * Contrainte de chaque valeur que porte la création de l’entité, rangée
+     * par clé : les champs synchronisés, que leur modification vérifie de
+     * la même façon, et ceux que la création fixe.
+     *
+     * @return array<string, Constraint>
+     */
+    public static function getValueConstraints(): array;
 
     public function getId(): string;
 
