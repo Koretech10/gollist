@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Sync\Interface;
 
+use App\Domain\Sync\Exception\UnknownSyncFieldException;
 use App\Domain\Sync\ValueObject\Hlc;
 use Symfony\Component\Validator\Constraint;
 
@@ -38,6 +39,19 @@ interface SyncedEntityInterface
     public static function getValueConstraints(): array;
 
     public function getId(): string;
+
+    /**
+     * Valeur détenue d’un champ synchronisé, telle que la transporte une
+     * opération : une référence y est l’ULID de l’entité visée.
+     *
+     * @throws UnknownSyncFieldException
+     */
+    public function getFieldValue(string $field): string|bool;
+
+    /**
+     * @throws UnknownSyncFieldException
+     */
+    public function getFieldHlc(string $field): Hlc;
 
     public function getDeletedAt(): ?\DateTimeImmutable;
 

@@ -13,8 +13,9 @@ use Symfony\Component\Validator\Constraints\Valid;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
- * Enregistre dans le journal un lot d’opérations reçu d’un appareil. Une
- * opération déjà connue n’est pas enregistrée une seconde fois.
+ * Enregistre dans le journal un lot d’opérations reçu d’un appareil, puis
+ * les applique dans l’ordre. Une opération déjà connue n’est ni enregistrée
+ * ni appliquée une seconde fois.
  */
 readonly class RecordOperationBatchCommand
 {

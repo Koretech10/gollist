@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\ShoppingList\Entity;
 
 use App\Doctrine\Type\HlcType;
+use App\Domain\Sync\Exception\UnknownSyncFieldException;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
 use App\Domain\User\Entity\User;
@@ -136,6 +137,28 @@ class Item implements SyncedEntityInterface
     public function getId(): string
     {
         return $this->id;
+    }
+
+    public function getFieldValue(string $field): string|bool
+    {
+        return match ($field) {
+            'category' => $this->category->getId(),
+            'label' => $this->label,
+            'isChecked' => $this->isChecked,
+            'position' => $this->position,
+            default => throw UnknownSyncFieldException::forEntityTypeAndField(self::getEntityType(), $field),
+        };
+    }
+
+    public function getFieldHlc(string $field): Hlc
+    {
+        return match ($field) {
+            'category' => $this->categoryHlc,
+            'label' => $this->labelHlc,
+            'isChecked' => $this->isCheckedHlc,
+            'position' => $this->positionHlc,
+            default => throw UnknownSyncFieldException::forEntityTypeAndField(self::getEntityType(), $field),
+        };
     }
 
     public function getShoppingList(): ShoppingList
