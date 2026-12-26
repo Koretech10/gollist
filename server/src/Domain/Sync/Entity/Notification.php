@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sync\Entity;
 
 use App\Domain\User\Entity\User;
+use App\Repository\Sync\NotificationRepository;
 use Doctrine\ORM\Mapping\Column;
 use Doctrine\ORM\Mapping\Entity;
 use Doctrine\ORM\Mapping\GeneratedValue;
@@ -17,7 +18,7 @@ use Doctrine\ORM\Mapping\ManyToOne;
  * écrasée (F08). L’article, le champ, les deux valeurs et l’auteur gagnant
  * se lisent dans les deux opérations.
  */
-#[Entity]
+#[Entity(repositoryClass: NotificationRepository::class)]
 class Notification
 {
     #[Id]

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Sync\CommandHandler;
 
+use App\Domain\Sync\Command\PublishOperationBatchCommand;
 use App\Domain\Sync\Command\RecordOperationBatchCommand;
 use App\Domain\Sync\Entity\Operation;
 use App\Domain\Sync\Enum\OperationKind;
@@ -17,12 +18,17 @@ use App\Domain\User\Exception\UserNotFoundException;
 use App\Repository\Sync\OperationRepository;
 use App\Repository\User\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\DispatchAfterCurrentBusStamp;
 
 #[AsMessageHandler]
 readonly class RecordOperationBatchCommandHandler
 {
     public function __construct(
+        #[Target('command.bus')]
+        private MessageBusInterface $commandBus,
         private EntityManagerInterface $entityManager,
         private OperationApplier $operationApplier,
         private OperationJournalLock $operationJournalLock,
@@ -91,6 +97,16 @@ readonly class RecordOperationBatchCommandHandler
         $this->entityManager->flush();
         foreach ($recordedOperations as $recordedOperation) {
             $this->operationApplier->apply($recordedOperation);
+        }
+
+        if ([] !== $recordedOperations) {
+            // Après cette commande, donc après la validation de sa
+            // transaction : un appareil ne reçoit jamais une opération que
+            // le serveur n’a pas enregistrée.
+            $this->commandBus->dispatch(
+                new PublishOperationBatchCommand(\array_map(static fn (Operation $operation): string => $operation->getId(), $recordedOperations)),
+                [new DispatchAfterCurrentBusStamp()],
+            );
         }
     }
 }
