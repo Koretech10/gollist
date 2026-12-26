@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Messenger;
 
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Exception\LogicException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
@@ -19,11 +20,18 @@ trait QueryBusTrait
 
     /**
      * Dispatche la query sur query.bus et renvoie le résultat de son unique
-     * handler.
+     * handler. L’exception de ce handler est relancée telle quelle, sans
+     * l’enveloppe de Messenger : l’appelant attend celle du domaine.
+     *
+     * @throws \Throwable
      */
     private function query(object $query): mixed
     {
-        $envelope = $this->queryBus->dispatch($query);
+        try {
+            $envelope = $this->queryBus->dispatch($query);
+        } catch (HandlerFailedException $handlerFailedException) {
+            throw $handlerFailedException->getPrevious() ?? $handlerFailedException;
+        }
         $handledStamps = $envelope->all(HandledStamp::class);
 
         if (1 !== \count($handledStamps)) {

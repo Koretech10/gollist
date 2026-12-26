@@ -21,7 +21,7 @@ Ces règles sont volontairement nombreuses pendant la construction. Une fois la 
 - Constantes typées : `public const int MAX_COUNTER = 9999;` (`Hlc`).
 - `match` plutôt que `switch`.
 - Pas de *property hooks* (`public int $foo { get => …; }`) : une valeur calculée s’obtient par une méthode (`getFoo()`).
-- Tableaux typés en PHPDoc (`list<Operation>`, `array<string, mixed>`, `array{…}`). Un *array shape* réutilisé (lot d’opérations, instantané…) est déclaré **une seule fois** en `@phpstan-type`, puis importé avec `@phpstan-import-type`.
+- Tableaux typés en PHPDoc (`list<Operation>`, `array<string, mixed>`, `array{…}`). Un *array shape* réutilisé (valeur d’une opération…) est déclaré **une seule fois** en `@phpstan-type`, puis importé avec `@phpstan-import-type`.
 - Cast PHPDoc avant un retour non typé par Doctrine :
   ```php
   /** @var ?Item */
@@ -123,7 +123,7 @@ Contrairement au client (`client.md` §3), le domaine ne déclare pas d’interf
   - Une entité lue hors d’une commande (*provider*, *QueryHandler*) n’est jamais modifiée ni persistée : toute écriture passe par une commande.
 - La publication Mercure se fait après l’enregistrement en base, jamais avant : un client ne doit pas recevoir une opération que le serveur n’a pas encore confirmée.
 
-Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger déclare lui-même cet alias pour chaque bus, nommé d’après lui (`query.bus` → `$queryBus`), sauf pour le bus par défaut. Le bus par défaut est donc `message.bus`, qui n’est jamais utilisé : `command.bus` et `query.bus` ont chacun leur alias, sans rien déclarer dans `config/services.yaml`. Une classe qui dispatche une query utilise `QueryBusTrait` (`src/Messenger/`), le `HandleTrait` de Messenger appliqué à `$queryBus` : sa méthode `query()` renvoie le résultat de l’unique handler. Le `HandleTrait` lui-même n’est pas utilisé, puisqu’il impose la propriété `$messageBus`.
+Un bus s’injecte par l’attribut `#[Target]` (`#[Target('command.bus')] MessageBusInterface $commandBus`). Messenger déclare lui-même cet alias pour chaque bus, nommé d’après lui (`query.bus` → `$queryBus`), sauf pour le bus par défaut. Le bus par défaut est donc `message.bus`, qui n’est jamais utilisé : `command.bus` et `query.bus` ont chacun leur alias, sans rien déclarer dans `config/services.yaml`. Une classe qui dispatche une query utilise `QueryBusTrait` (`src/Messenger/`), le `HandleTrait` de Messenger appliqué à `$queryBus` : sa méthode `query()` renvoie le résultat de l’unique handler, ou relance son exception sans l’enveloppe de Messenger. Le `HandleTrait` lui-même n’est pas utilisé, puisqu’il impose la propriété `$messageBus`.
 
 Nommage des bus injectés :
 
@@ -136,7 +136,7 @@ Nommage des bus injectés :
 
 ## 7. Repositories
 
-- Étendent `ServiceEntityRepository`.
+- Étendent `ServiceEntityRepository`, ou `SyncedEntityRepository` pour une entité synchronisée (lectures de l’instantané).
 - QueryBuilder chaîné, un appel par ligne, `andWhere()` (jamais `where()`), paramètres nommés, `;` seul sur la dernière ligne :
   ```php
   return $this->createQueryBuilder('operation')
@@ -162,7 +162,7 @@ Nommage des bus injectés :
 - *Provider* et *processor* minces : lire ou dispatcher la commande, renvoyer le résultat. Aucune règle métier.
 - Utilisateur courant : `Security::getUser()` dans le *provider* ou le *processor*.
 - Contrôle d’accès sur l’opération (option `security`) ; `access_control` de `security.yaml` est réservé aux règles génériques (routes publiques, `^/api`).
-- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform. Les refus du pare-feu (connexion, session absente ou refusée, déconnexion sans session), qui répondent avant API Platform, passent par `AuthenticationProblemResponder`, qui reprend ses champs.
+- Un seul format de réponse d’erreur pour toute l’API : `application/problem+json` (RFC 9457), produit par API Platform. Les refus du pare-feu (connexion, session absente ou refusée, déconnexion sans session), qui répondent avant API Platform, passent par `AuthenticationProblemResponder`, qui reprend ses champs. Une exception du domaine que l’API doit signaler reçoit son code HTTP par l’option `exceptionToStatus` de l’opération (`FullResyncRequiredException` → 410).
 - La documentation (Swagger UI, OpenAPI, point d’entrée `/api`) n’est servie qu’en dev, comme catalogue des routes ; elle est désactivée en production. Scalar et ReDoc restent désactivés : Scalar charge son script depuis un CDN.
 
 ## 9. Sécurité

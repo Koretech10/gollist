@@ -8,6 +8,7 @@ use App\Doctrine\Type\HlcType;
 use App\Domain\Sync\Exception\UnknownSyncFieldException;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
+use App\Repository\ShoppingList\ShoppingListRepository;
 use App\Validator\Sync\SyncedBoolean;
 use App\Validator\Sync\SyncedPosition;
 use App\Validator\Sync\SyncedText;
@@ -21,7 +22,7 @@ use Doctrine\ORM\Mapping\Id;
  * valeur ; une liste supprimée garde sa ligne comme pierre tombale jusqu’à
  * la purge à 90 jours (CLAUDE.md §7).
  */
-#[Entity]
+#[Entity(repositoryClass: ShoppingListRepository::class)]
 class ShoppingList implements SyncedEntityInterface
 {
     #[Id]

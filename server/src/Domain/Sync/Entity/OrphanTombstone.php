@@ -7,6 +7,7 @@ namespace App\Domain\Sync\Entity;
 use App\Doctrine\Type\HlcType;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
+use App\Repository\Sync\OrphanTombstoneRepository;
 use Doctrine\ORM\Mapping\Column;
 use Doctrine\ORM\Mapping\Entity;
 use Doctrine\ORM\Mapping\GeneratedValue;
@@ -20,7 +21,7 @@ use Doctrine\ORM\Mapping\Id;
  * obligatoires, et se purge comme les autres pierres tombales
  * (CLAUDE.md §7).
  */
-#[Entity]
+#[Entity(repositoryClass: OrphanTombstoneRepository::class)]
 class OrphanTombstone
 {
     /** L’ULID généré par l’appareil identifie l’entité, quel que soit son type. */

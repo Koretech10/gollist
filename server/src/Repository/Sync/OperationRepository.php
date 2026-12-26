@@ -40,6 +40,42 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
+     * Nombre d’opérations conservées après un numéro de séquence, jusqu’à un
+     * autre compris.
+     */
+    public function countInSequenceRange(int $lastKnownSequence, int $lastServerSequence): int
+    {
+        $operationCount = $this->createQueryBuilder('operation')
+            ->select('COUNT(operation.id)')
+            ->andWhere('operation.serverSequence > :lastKnownSequence')
+            ->andWhere('operation.serverSequence <= :lastServerSequence')
+            ->setParameter('lastKnownSequence', $lastKnownSequence)
+            ->setParameter('lastServerSequence', $lastServerSequence)
+            ->getQuery()
+            ->getSingleScalarResult()
+        ;
+        \assert(\is_int($operationCount) || \is_string($operationCount));
+
+        return (int) $operationCount;
+    }
+
+    /**
+     * @return list<Operation> par numéro de séquence croissant
+     */
+    public function findSinceSequence(int $lastKnownSequence, int $maxOperationCount): array
+    {
+        /** @var list<Operation> */
+        return $this->createQueryBuilder('operation')
+            ->andWhere('operation.serverSequence > :lastKnownSequence')
+            ->setParameter('lastKnownSequence', $lastKnownSequence)
+            ->orderBy('operation.serverSequence', 'ASC')
+            ->setMaxResults($maxOperationCount)
+            ->getQuery()
+            ->getResult()
+        ;
+    }
+
+    /**
      * @param list<string> $operationIds
      *
      * @return list<Operation>

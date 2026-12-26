@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Repository\ShoppingList;
 
 use App\Domain\ShoppingList\Entity\Item;
-use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use App\Repository\Sync\SyncedEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
- * @extends ServiceEntityRepository<Item>
+ * @extends SyncedEntityRepository<Item>
  */
-class ItemRepository extends ServiceEntityRepository
+class ItemRepository extends SyncedEntityRepository
 {
     public function __construct(ManagerRegistry $registry)
     {
