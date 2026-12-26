@@ -40,23 +40,23 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
-     * Numéro de séquence de la plus ancienne opération conservée, 0 si le
-     * journal est vide.
+     * Nombre d’opérations conservées après un numéro de séquence, jusqu’à un
+     * autre compris.
      */
-    public function findFirstServerSequence(): int
+    public function countInSequenceRange(int $lastKnownSequence, int $lastServerSequence): int
     {
-        $firstServerSequence = $this->createQueryBuilder('operation')
-            ->select('MIN(operation.serverSequence)')
+        $operationCount = $this->createQueryBuilder('operation')
+            ->select('COUNT(operation.id)')
+            ->andWhere('operation.serverSequence > :lastKnownSequence')
+            ->andWhere('operation.serverSequence <= :lastServerSequence')
+            ->setParameter('lastKnownSequence', $lastKnownSequence)
+            ->setParameter('lastServerSequence', $lastServerSequence)
             ->getQuery()
             ->getSingleScalarResult()
         ;
+        \assert(\is_int($operationCount) || \is_string($operationCount));
 
-        if (null === $firstServerSequence) {
-            return 0;
-        }
-        \assert(\is_int($firstServerSequence) || \is_string($firstServerSequence));
-
-        return (int) $firstServerSequence;
+        return (int) $operationCount;
     }
 
     /**

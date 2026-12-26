@@ -144,6 +144,39 @@ class OperationCatchUpTest extends WebTestCase
         yield 'numéro que le serveur n’a jamais attribué' => ['7'];
     }
 
+    #[DataProvider('provideSequencesBeforeAGap')]
+    public function testAsksForAFullResyncWhenTheJournalHasAGap(string $lastKnownSequence): void
+    {
+        // La purge a gardé l’opération 2, isolée, et retiré la 3 et la 4.
+        $this->recordOperations(2, 2);
+        $this->recordOperations(5, 6);
+
+        $this->catchUp($lastKnownSequence);
+
+        self::assertResponseStatusCodeSame(410);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideSequencesBeforeAGap(): iterable
+    {
+        yield 'juste avant l’opération isolée' => ['1'];
+        yield 'à l’opération isolée' => ['2'];
+        yield 'dans le trou' => ['3'];
+    }
+
+    public function testCatchesUpAfterAGapInTheJournal(): void
+    {
+        $this->recordOperations(2, 2);
+        $this->recordOperations(5, 6);
+
+        $this->catchUp('4');
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame([5, 6], $this->getReturnedSequences());
+    }
+
     #[DataProvider('provideInvalidQueryStrings')]
     public function testRejectsAnInvalidSequence(string $queryString): void
     {
