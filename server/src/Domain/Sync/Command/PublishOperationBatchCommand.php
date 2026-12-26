@@ -7,7 +7,8 @@ namespace App\Domain\Sync\Command;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
- * Diffuse par Mercure des opérations déjà enregistrées.
+ * Diffuse par Mercure des opérations déjà enregistrées et appliquées, et
+ * les notifications d’écrasement qu’elles ont créées.
  */
 readonly class PublishOperationBatchCommand
 {

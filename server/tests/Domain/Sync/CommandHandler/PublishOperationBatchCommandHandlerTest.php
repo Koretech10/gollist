@@ -92,6 +92,37 @@ class PublishOperationBatchCommandHandlerTest extends WebTestCase
         );
     }
 
+    public function testPublishesAnOverwriteToItsRecipientOnly(): void
+    {
+        $this->pushOperations([$this->buildListCreation(1), $this->buildListRenaming(2)]);
+
+        // Bob renomme la liste sans avoir vu le nom choisi par alice.
+        $this->createUser('bob', 'secret-password');
+        $bobToken = $this->openSession('bob', 'secret-password');
+        $bob = self::getContainer()->get(UserRepository::class)->findOneBy(['username' => 'bob']);
+        self::assertNotNull($bob);
+        $aliceToken = $this->plainToken;
+        $this->plainToken = $bobToken;
+        $this->pushOperations([[
+            ...$this->buildListRenaming(3),
+            'author' => $bob->getId(),
+            'value' => 'Marché',
+            'previousHlc' => $this->buildHlc(1),
+        ]]);
+
+        $publishedUpdates = $this->getHub()->getPublishedUpdates();
+        self::assertCount(2, $publishedUpdates);
+        self::assertSame('operations', $publishedUpdates[0]->getType());
+        self::assertSame('notifications', $publishedUpdates[1]->getType());
+        self::assertSame([\sprintf('/api/users/%s/notifications', $this->aliceId)], $publishedUpdates[1]->getTopics());
+        self::assertTrue($publishedUpdates[1]->isPrivate());
+
+        $this->plainToken = $aliceToken;
+        $this->sendRequest('GET', '/api/notifications');
+        self::assertCount(1, (array) ($this->getResponseData()['notifications'] ?? []));
+        self::assertSame($this->getResponseData(), \json_decode($publishedUpdates[1]->getData(), true, flags: \JSON_THROW_ON_ERROR));
+    }
+
     private function getHub(): RecordingHub
     {
         $hub = self::getContainer()->get(HubInterface::class);
