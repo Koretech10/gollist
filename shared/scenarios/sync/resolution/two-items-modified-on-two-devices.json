@@ -24,7 +24,7 @@
             "fields": {
                 "label": {
                     "value": "pain",
-                    "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "hlc": "1734567800000-0001-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
                     "author": "alice"
                 }
             },
@@ -49,7 +49,7 @@
             "field": "label",
             "value": "2 baguettes",
             "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
-            "previousHlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "previousHlc": "1734567800000-0001-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
             "author": "alice"
         }
     ],

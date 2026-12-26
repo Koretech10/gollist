@@ -1,0 +1,113 @@
+{
+    "description": "Un article déplacé dans une catégorie supprimée entre-temps y reste rattaché, sans notification",
+    "initialState": [
+        {
+            "entityType": "Category",
+            "entityId": "01JFZ9C0000000000000000001",
+            "fields": {
+                "name": {
+                    "value": "Épicerie",
+                    "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            },
+            "deletion": null
+        },
+        {
+            "entityType": "Category",
+            "entityId": "01JFZ9C0000000000000000002",
+            "fields": {
+                "name": {
+                    "value": "Frais",
+                    "hlc": "1734567800000-0001-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            },
+            "deletion": null
+        },
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "fields": {
+                "category": {
+                    "value": "01JFZ9C0000000000000000001",
+                    "hlc": "1734567800000-0002-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                },
+                "label": {
+                    "value": "2 L lait",
+                    "hlc": "1734567800000-0002-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            },
+            "deletion": null
+        }
+    ],
+    "operations": [
+        {
+            "kind": "delete",
+            "entityType": "Category",
+            "entityId": "01JFZ9C0000000000000000002",
+            "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "previousHlc": "1734567800000-0001-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "alice"
+        },
+        {
+            "kind": "update",
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "field": "category",
+            "value": "01JFZ9C0000000000000000002",
+            "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+            "previousHlc": "1734567800000-0002-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+            "author": "bob"
+        }
+    ],
+    "expectedState": [
+        {
+            "entityType": "Category",
+            "entityId": "01JFZ9C0000000000000000001",
+            "fields": {
+                "name": {
+                    "value": "Épicerie",
+                    "hlc": "1734567800000-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            },
+            "deletion": null
+        },
+        {
+            "entityType": "Category",
+            "entityId": "01JFZ9C0000000000000000002",
+            "fields": {
+                "name": {
+                    "value": "Frais",
+                    "hlc": "1734567800000-0001-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            },
+            "deletion": {
+                "hlc": "1734567890123-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                "author": "alice"
+            }
+        },
+        {
+            "entityType": "Item",
+            "entityId": "01JFZ9B0000000000000000001",
+            "fields": {
+                "category": {
+                    "value": "01JFZ9C0000000000000000002",
+                    "hlc": "1734567890456-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2B4",
+                    "author": "bob"
+                },
+                "label": {
+                    "value": "2 L lait",
+                    "hlc": "1734567800000-0002-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3",
+                    "author": "alice"
+                }
+            },
+            "deletion": null
+        }
+    ],
+    "expectedNotifications": []
+}
