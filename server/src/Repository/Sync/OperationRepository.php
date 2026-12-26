@@ -40,6 +40,42 @@ class OperationRepository extends ServiceEntityRepository
     }
 
     /**
+     * Numéro de séquence de la plus ancienne opération conservée, 0 si le
+     * journal est vide.
+     */
+    public function findFirstServerSequence(): int
+    {
+        $firstServerSequence = $this->createQueryBuilder('operation')
+            ->select('MIN(operation.serverSequence)')
+            ->getQuery()
+            ->getSingleScalarResult()
+        ;
+
+        if (null === $firstServerSequence) {
+            return 0;
+        }
+        \assert(\is_int($firstServerSequence) || \is_string($firstServerSequence));
+
+        return (int) $firstServerSequence;
+    }
+
+    /**
+     * @return list<Operation> par numéro de séquence croissant
+     */
+    public function findSinceSequence(int $lastKnownSequence, int $maxOperationCount): array
+    {
+        /** @var list<Operation> */
+        return $this->createQueryBuilder('operation')
+            ->andWhere('operation.serverSequence > :lastKnownSequence')
+            ->setParameter('lastKnownSequence', $lastKnownSequence)
+            ->orderBy('operation.serverSequence', 'ASC')
+            ->setMaxResults($maxOperationCount)
+            ->getQuery()
+            ->getResult()
+        ;
+    }
+
+    /**
      * @param list<string> $operationIds
      *
      * @return list<Operation>
