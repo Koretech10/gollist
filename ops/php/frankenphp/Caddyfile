@@ -20,7 +20,25 @@
 
 	{$CADDY_SERVER_EXTRA_DIRECTIVES}
 
+	# Hub Mercure, sur /.well-known/mercure. Aucun abonné anonyme : il faut un
+	# jeton d’abonnement émis par l’API. PHP y publie dans le même processus,
+	# sans jeton ; la publication par HTTP reste donc fermée.
+	mercure {
+		# Sans historique : un appareil qui se reconnecte passe par le
+		# rattrapage (GET /api/operations).
+		transport local
+		# Fixe, quelle que soit l’adresse par laquelle l’appareil joint
+		# l’instance (10.0.2.2 depuis l’émulateur Android).
+		resource_identifier {$DEFAULT_URI}/.well-known/mercure
+		issuer {$DEFAULT_URI} {
+			subscriber {
+				jwt {$MERCURE_JWT_SECRET}
+			}
+		}
+	}
+
 	@phpRoute {
+		not path /.well-known/mercure*
 		not file {path}
 	}
 	rewrite @phpRoute index.php

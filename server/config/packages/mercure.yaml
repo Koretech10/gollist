@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../schema.json
+mercure:
+    hubs:
+        default:
+            # Sans « url », la publication passe par le hub intégré à FrankenPHP,
+            # dans le même processus : aucune requête HTTP, aucun jeton d’éditeur.
+            public_url: '%env(DEFAULT_URI)%/.well-known/mercure'
+            # Signe les jetons d’abonnement remis aux appareils.
+            jwt:
+                secret: '%env(MERCURE_JWT_SECRET)%'
+                claims:
+                    iss: '%env(DEFAULT_URI)%'
+                    sub: 'gollist'
+                    client_id: 'gollist'
