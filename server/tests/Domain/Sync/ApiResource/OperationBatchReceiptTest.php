@@ -184,6 +184,31 @@ class OperationBatchReceiptTest extends WebTestCase
         yield 'suppression sans previousHlc' => [['kind' => 'delete', 'field' => null, 'value' => null, 'previousHlc' => null], 'operations[1].previousHlc'];
     }
 
+    public function testRejectsAnItemPutInACategoryOfAnotherList(): void
+    {
+        $creation = ['kind' => 'create', 'field' => null, 'previousHlc' => null];
+        $this->pushOperations([
+            $this->buildOperation([
+                ...$creation,
+                'id' => '01JFZA00000000000000000001',
+                'entityType' => 'Category',
+                'entityId' => '01JFZ9C0000000000000000001',
+                'value' => ['shoppingList' => '01JFZ9A0000000000000000001', 'name' => 'Frais', 'position' => 'a0', 'isDefault' => false],
+            ]),
+            $this->buildOperation([
+                ...$creation,
+                'id' => '01JFZA00000000000000000002',
+                'hlc' => self::buildHlc(1),
+                'value' => ['shoppingList' => '01JFZ9A0000000000000000002', 'category' => '01JFZ9C0000000000000000001', 'label' => 'lait', 'isChecked' => false, 'position' => 'a0'],
+            ]),
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        $violations = $this->getResponseData()['violations'] ?? null;
+        \assert(\is_array($violations) && \is_array($violations[0] ?? null));
+        self::assertSame('operations[1].value', $violations[0]['propertyPath'] ?? null);
+    }
+
     public function testRejectsABatchWithoutSession(): void
     {
         $this->plainToken = 'unknown-token';

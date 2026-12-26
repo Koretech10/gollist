@@ -16,6 +16,7 @@ use App\Domain\User\Enum\UserRole;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\Messenger\Exception\ValidationFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 
@@ -167,7 +168,7 @@ class RecordOperationBatchCommandHandlerTest extends KernelTestCase
     {
         $this->record([
             $this->buildCreation(self::ALICE_ID, 'Category', '01JFZ9C0000000000000000003', ['shoppingList' => self::UNKNOWN_ID, 'name' => 'Frais', 'position' => 'a0', 'isDefault' => false]),
-            $this->buildCreation(self::ALICE_ID, 'Item', '01JFZ9B0000000000000000002', $this->buildItemValue(['shoppingList' => self::UNKNOWN_ID])),
+            $this->buildCreation(self::ALICE_ID, 'Item', '01JFZ9B0000000000000000002', $this->buildItemValue(['shoppingList' => self::UNKNOWN_ID, 'category' => self::UNKNOWN_ID])),
             $this->buildCreation(self::ALICE_ID, 'Item', '01JFZ9B0000000000000000003', $this->buildItemValue(['category' => self::UNKNOWN_ID])),
         ]);
         $creation = $this->createItem();
@@ -180,6 +181,32 @@ class RecordOperationBatchCommandHandlerTest extends KernelTestCase
         self::assertSame(0, $this->entityManager->getRepository(Notification::class)->count());
         // Refusées, les opérations restent au journal pour les autres appareils.
         self::assertSame(8, $this->entityManager->getRepository(Operation::class)->count());
+    }
+
+    public function testRefusesACategoryOfAnotherList(): void
+    {
+        $creation = $this->createItem();
+        $this->record([
+            $this->buildCreation(self::ALICE_ID, 'ShoppingList', '01JFZ9A0000000000000000002', ['name' => 'Vacances', 'isArchived' => false, 'position' => 'a1']),
+            $this->buildCreation(self::ALICE_ID, 'Category', '01JFZ9C0000000000000000003', ['shoppingList' => '01JFZ9A0000000000000000002', 'name' => 'Frais', 'position' => 'a0', 'isDefault' => false]),
+        ]);
+
+        $foreignOperations = [
+            $this->buildUpdate(self::ALICE_ID, 'Item', self::ITEM_ID, 'category', '01JFZ9C0000000000000000003', $creation->hlc),
+            $this->buildCreation(self::ALICE_ID, 'Item', '01JFZ9B0000000000000000002', $this->buildItemValue(['category' => '01JFZ9C0000000000000000003'])),
+        ];
+        foreach ($foreignOperations as $foreignOperation) {
+            $this->assertRefusesTheCategoryOf([$foreignOperation], 'operations[0].value');
+        }
+    }
+
+    public function testRefusesACategoryOfAnotherListCreatedInTheSameBatch(): void
+    {
+        $this->assertRefusesTheCategoryOf([
+            $this->buildCreation(self::ALICE_ID, 'ShoppingList', '01JFZ9A0000000000000000002', ['name' => 'Vacances', 'isArchived' => false, 'position' => 'a1']),
+            $this->buildCreation(self::ALICE_ID, 'Category', '01JFZ9C0000000000000000003', ['shoppingList' => '01JFZ9A0000000000000000002', 'name' => 'Frais', 'position' => 'a0', 'isDefault' => false]),
+            $this->buildCreation(self::ALICE_ID, 'Item', self::ITEM_ID, $this->buildItemValue(['category' => '01JFZ9C0000000000000000003'])),
+        ], 'operations[2].value');
     }
 
     public function testAppliesAnOperationSentTwiceOnlyOnce(): void
@@ -207,6 +234,23 @@ class RecordOperationBatchCommandHandlerTest extends KernelTestCase
         self::assertCount(1, $notifications);
         self::assertSame('alice', $notifications[0]->getRecipient()->getUsername());
         self::assertFalse($notifications[0]->isRead());
+    }
+
+    /**
+     * @param non-empty-list<OperationInput> $operations
+     */
+    private function assertRefusesTheCategoryOf(array $operations, string $expectedPropertyPath): void
+    {
+        $recordedOperationCount = $this->entityManager->getRepository(Operation::class)->count();
+        try {
+            $this->record($operations);
+            self::fail('Le lot aurait dû être refusé.');
+        } catch (ValidationFailedException $validationFailedException) {
+            $violations = $validationFailedException->getViolations();
+            self::assertCount(1, $violations);
+            self::assertSame($expectedPropertyPath, $violations->get(0)->getPropertyPath());
+        }
+        self::assertSame($recordedOperationCount, $this->entityManager->getRepository(Operation::class)->count());
     }
 
     private function createItem(): OperationInput

@@ -9,6 +9,7 @@ use App\Domain\Sync\Exception\UnknownSyncFieldException;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
 use App\Domain\User\Entity\User;
+use App\Repository\ShoppingList\ItemRepository;
 use App\Validator\Sync\SyncedBoolean;
 use App\Validator\Sync\SyncedPosition;
 use App\Validator\Sync\SyncedReference;
@@ -26,7 +27,7 @@ use Doctrine\ORM\Mapping\ManyToOne;
  * et updatedBy servent à l’affichage : ils suivent le champ qu’ils
  * décrivent et n’ont pas de HLC propre.
  */
-#[Entity]
+#[Entity(repositoryClass: ItemRepository::class)]
 class Item implements SyncedEntityInterface
 {
     #[Id]

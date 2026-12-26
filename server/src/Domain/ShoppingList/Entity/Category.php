@@ -8,6 +8,7 @@ use App\Doctrine\Type\HlcType;
 use App\Domain\Sync\Exception\UnknownSyncFieldException;
 use App\Domain\Sync\Interface\SyncedEntityInterface;
 use App\Domain\Sync\ValueObject\Hlc;
+use App\Repository\ShoppingList\CategoryRepository;
 use App\Validator\Sync\SyncedBoolean;
 use App\Validator\Sync\SyncedPosition;
 use App\Validator\Sync\SyncedReference;
@@ -23,7 +24,7 @@ use Doctrine\ORM\Mapping\ManyToOne;
  * Catégorie propre à une liste (F03). Sa liste et isDefault sont fixés à la
  * création : ils ne sont pas synchronisables et n’ont donc pas de HLC.
  */
-#[Entity]
+#[Entity(repositoryClass: CategoryRepository::class)]
 class Category implements SyncedEntityInterface
 {
     #[Id]

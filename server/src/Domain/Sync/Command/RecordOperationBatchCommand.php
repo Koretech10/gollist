@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sync\Command;
 
 use App\Domain\Sync\DTO\OperationInput;
+use App\Validator\ShoppingList\ItemCategoryInSameList;
 use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\Count;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -17,6 +18,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  * les applique dans l’ordre. Une opération déjà connue n’est ni enregistrée
  * ni appliquée une seconde fois.
  */
+#[ItemCategoryInSameList]
 readonly class RecordOperationBatchCommand
 {
     /**
