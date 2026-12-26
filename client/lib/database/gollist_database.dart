@@ -17,9 +17,8 @@ class GollistDatabase extends _$GollistDatabase {
   GollistDatabase.onDevice() : super(driftDatabase(name: 'gollist'));
 
   // Toute modification du schéma incrémente ce numéro et ajoute une étape de
-  // migration testée (docs/normes/client.md §5).
+  // migration testée (docs/normes/client.md §5). drift_dev ne lit ce numéro
+  // que s'il est écrit avec « => ».
   @override
-  int get schemaVersion {
-    return 1;
-  }
+  int get schemaVersion => 1;
 }
