@@ -1,4 +1,5 @@
 import 'package:gollist/domain/sync/service/operation_receiver.dart';
+import 'package:gollist/domain/sync/value_object/recorded_operation.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 
 /// Réception factice pour les tests de l’interface, où une base drift
@@ -10,6 +11,12 @@ class FakeOperationReceiver implements OperationReceiver {
   /// Levée à chaque rattrapage, tant qu’elle est renseignée.
   Exception? failure;
 
+  /// Numéros de séquence des opérations publiées, dans l’ordre de réception.
+  final List<int> publishedSequences = <int>[];
+
+  /// Vrai s’il manque toujours une opération avant un lot publié.
+  bool isMissingOperations = false;
+
   @override
   Future<void> catchUp(Session session) async {
     catchUpCount++;
@@ -17,5 +24,16 @@ class FakeOperationReceiver implements OperationReceiver {
     if (currentFailure != null) {
       throw currentFailure;
     }
+  }
+
+  @override
+  Future<bool> receivePublished(
+    List<RecordedOperation> publishedOperations,
+  ) async {
+    for (final RecordedOperation publishedOperation in publishedOperations) {
+      publishedSequences.add(publishedOperation.serverSequence);
+    }
+
+    return !isMissingOperations;
   }
 }
