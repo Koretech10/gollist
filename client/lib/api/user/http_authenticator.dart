@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:gollist/api/json_response_decoder.dart';
 import 'package:gollist/domain/user/exception/log_in_failed_exception.dart';
 import 'package:gollist/domain/user/service/authenticator.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
@@ -9,6 +10,7 @@ import 'package:http/http.dart' as http;
 class HttpAuthenticator implements Authenticator {
   HttpAuthenticator(this._httpClient);
 
+  static const JsonResponseDecoder _responseDecoder = JsonResponseDecoder();
   static const Duration _timeout = Duration(seconds: 15);
 
   final http.Client _httpClient;
@@ -24,7 +26,7 @@ class HttpAuthenticator implements Authenticator {
       username: username,
       password: password,
     );
-    final Object? responseData = _decodeBody(response);
+    final Object? responseData = _responseDecoder.decode(response);
 
     if (response.statusCode == 401) {
       if (responseData case {'detail': final String refusalReason}) {
@@ -73,17 +75,6 @@ class HttpAuthenticator implements Authenticator {
       // Réseau coupé, nom inconnu, certificat refusé ou délai dépassé : les
       // types d’exception diffèrent entre Android et le navigateur.
       throw LogInFailedException.forUnreachableInstance(instanceUrl);
-    }
-  }
-
-  /// Renvoie `null` si la réponse n’est pas du JSON.
-  Object? _decodeBody(http.Response response) {
-    try {
-      // response.body lirait problem+json en latin-1 : aucun charset n’y est
-      // annoncé.
-      return jsonDecode(utf8.decode(response.bodyBytes));
-    } on FormatException {
-      return null;
     }
   }
 }
