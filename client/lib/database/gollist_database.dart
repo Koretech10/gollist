@@ -11,6 +11,7 @@ import 'package:gollist/domain/sync/entity/operation_queue_table.dart';
 import 'package:gollist/domain/sync/entity/orphan_tombstone_table.dart';
 import 'package:gollist/domain/sync/enum/operation_kind.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
+import 'package:gollist/domain/user/entity/household_member_table.dart';
 
 part 'gollist_database.g.dart';
 
@@ -23,6 +24,7 @@ part 'gollist_database.g.dart';
     OperationQueueTable,
     DeviceStateTable,
     OrphanTombstoneTable,
+    HouseholdMemberTable,
   ],
 )
 class GollistDatabase extends _$GollistDatabase {
@@ -37,7 +39,7 @@ class GollistDatabase extends _$GollistDatabase {
   // migration testée (docs/normes/client.md §5). drift_dev ne lit ce numéro
   // que s'il est écrit avec « => ».
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration {
@@ -62,6 +64,9 @@ class GollistDatabase extends _$GollistDatabase {
             schema.deviceState,
             schema.deviceState.instanceUrl,
           );
+        },
+        from4To5: (Migrator migrator, Schema5 schema) async {
+          await migrator.createTable(schema.householdMember);
         },
       ),
     );
