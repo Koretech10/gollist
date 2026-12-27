@@ -39,4 +39,21 @@ class Operation {
 
   /// HLC de la valeur remplacée, `null` pour une création.
   final Hlc? previousHlc;
+
+  /// Format du protocole. L’appareil se lit dans le HLC, qu’il a produit.
+  Map<String, Object?> toJson() {
+    return <String, Object?>{
+      'id': id,
+      'actionId': actionId,
+      'deviceId': hlc.deviceId,
+      'author': authorId,
+      'kind': kind.value,
+      'entityType': entityType,
+      'entityId': entityId,
+      'field': field,
+      'value': value,
+      'hlc': hlc.toString(),
+      'previousHlc': previousHlc?.toString(),
+    };
+  }
 }

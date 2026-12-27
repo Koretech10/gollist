@@ -8,4 +8,20 @@ class FailingOperationQueueRepository implements OperationQueueRepository {
   Future<void> add(Operation operation) async {
     throw StateError('Écriture interrompue.');
   }
+
+  @override
+  Future<List<Operation>> findOldestOperations({
+    required String authorId,
+    required int maxCount,
+  }) async {
+    return const <Operation>[];
+  }
+
+  @override
+  Stream<int> watchOperationCount(String authorId) {
+    return Stream<int>.value(0);
+  }
+
+  @override
+  Future<void> remove(Set<String> operationIds) async {}
 }

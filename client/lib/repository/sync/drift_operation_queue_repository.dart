@@ -36,4 +36,67 @@ class DriftOperationQueueRepository implements OperationQueueRepository {
           ),
         );
   }
+
+  @override
+  Future<List<Operation>> findOldestOperations({
+    required String authorId,
+    required int maxCount,
+  }) async {
+    final List<QueuedOperation> queuedOperations =
+        await (_database.select(_database.operationQueueTable)
+              ..where(
+                ($OperationQueueTableTable table) =>
+                    table.authorId.equals(authorId),
+              )
+              ..orderBy(<OrderClauseGenerator<$OperationQueueTableTable>>[
+                ($OperationQueueTableTable table) =>
+                    OrderingTerm.asc(table.hlc),
+              ])
+              ..limit(maxCount))
+            .get();
+
+    return <Operation>[
+      for (final QueuedOperation queuedOperation in queuedOperations)
+        _createOperation(queuedOperation),
+    ];
+  }
+
+  @override
+  Stream<int> watchOperationCount(String authorId) {
+    return _database.operationQueueTable
+        .count(
+          where: ($OperationQueueTableTable table) =>
+              table.authorId.equals(authorId),
+        )
+        .watchSingle();
+  }
+
+  @override
+  Future<void> remove(Set<String> operationIds) async {
+    await (_database.delete(_database.operationQueueTable)..where(
+          ($OperationQueueTableTable table) => table.id.isIn(operationIds),
+        ))
+        .go();
+  }
+
+  Operation _createOperation(QueuedOperation queuedOperation) {
+    final String? encodedValue = queuedOperation.value;
+    Object? operationValue;
+    if (encodedValue != null) {
+      operationValue = jsonDecode(encodedValue);
+    }
+
+    return Operation(
+      id: queuedOperation.id,
+      actionId: queuedOperation.actionId,
+      authorId: queuedOperation.authorId,
+      kind: queuedOperation.kind,
+      entityType: queuedOperation.entityType,
+      entityId: queuedOperation.entityId,
+      field: queuedOperation.field,
+      value: operationValue,
+      hlc: queuedOperation.hlc,
+      previousHlc: queuedOperation.previousHlc,
+    );
+  }
 }
