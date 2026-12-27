@@ -7,6 +7,7 @@ import 'package:gollist/domain/core/util/ulid.dart';
 import 'package:gollist/domain/sync/repository/operation_queue_repository.dart';
 import 'package:gollist/domain/sync/repository/synced_entity_repository.dart';
 import 'package:gollist/domain/sync/service/local_writer.dart';
+import 'package:gollist/domain/sync/service/synced_entity_repository_locator.dart';
 import 'package:gollist/repository/core/drift_transaction_runner.dart';
 import 'package:gollist/repository/shopping_list/drift_item_repository.dart';
 import 'package:gollist/repository/sync/drift_device_id_repository.dart';
@@ -40,9 +41,9 @@ class LocalWriterFixture {
 
     return LocalWriter(
       transactionRunner: DriftTransactionRunner(database),
-      entityRepositories: <SyncedEntityRepository>[
-        DriftItemRepository(database),
-      ],
+      entityRepositoryLocator: SyncedEntityRepositoryLocator(
+        <SyncedEntityRepository>[DriftItemRepository(database)],
+      ),
       operationQueueRepository: operationQueueRepository,
       deviceIdRepository: DriftDeviceIdRepository(
         database: database,

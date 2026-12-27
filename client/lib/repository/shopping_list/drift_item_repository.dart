@@ -89,7 +89,7 @@ class DriftItemRepository implements SyncedEntityRepository {
     await _update(
       operation.entityId,
       ItemTableCompanion(
-        deletedAt: Value<DateTime?>(_getOperationTime(operation)),
+        deletedAt: Value<DateTime?>(operation.getPerformedAt()),
         deletedHlc: Value<Hlc?>(operation.hlc),
       ),
     );
@@ -150,15 +150,6 @@ class DriftItemRepository implements SyncedEntityRepository {
       return null;
     }
 
-    return _getOperationTime(operation);
-  }
-
-  /// Heure du geste, donnée par le HLC : une opération peut s’appliquer bien
-  /// après.
-  DateTime _getOperationTime(Operation operation) {
-    return DateTime.fromMillisecondsSinceEpoch(
-      operation.hlc.milliseconds,
-      isUtc: true,
-    );
+    return operation.getPerformedAt();
   }
 }

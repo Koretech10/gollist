@@ -40,6 +40,12 @@ class Operation {
   /// HLC de la valeur remplacée, `null` pour une création.
   final Hlc? previousHlc;
 
+  /// Heure du geste, en UTC, donnée par le HLC : une opération peut
+  /// s’appliquer bien après.
+  DateTime getPerformedAt() {
+    return DateTime.fromMillisecondsSinceEpoch(hlc.milliseconds, isUtc: true);
+  }
+
   /// Format du protocole. L’appareil se lit dans le HLC, qu’il a produit.
   Map<String, Object?> toJson() {
     return <String, Object?>{
