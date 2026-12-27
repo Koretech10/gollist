@@ -184,6 +184,37 @@ void main() {
     expect(find.byType(MaterialBanner), findsOneWidget);
   });
 
+  testWidgets('le bandeau du bas suit le thème, même changé en cours '
+      'd’affichage', (WidgetTester tester) async {
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 812);
+    server.acceptsSession = false;
+    await queueOperation(1);
+    await pumpApp(tester);
+
+    for (final Brightness brightness in Brightness.values) {
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+
+      final Material banner = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(SnackBar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(
+        ThemeData.estimateBrightnessForColor(
+          banner.color ?? Colors.transparent,
+        ),
+        brightness,
+      );
+    }
+  });
+
   testWidgets('une session refusée laisse l’accueil, puis la reconnexion '
       'envoie la file', (WidgetTester tester) async {
     server.acceptsSession = false;
