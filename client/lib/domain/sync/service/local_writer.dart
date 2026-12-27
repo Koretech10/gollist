@@ -39,6 +39,8 @@ class LocalWriter {
   final Ulid _ulid;
 
   /// [createdValue] porte l’entité complète, avec les noms du protocole.
+  /// [actionId] est commun aux opérations d’une même action de l’utilisateur ;
+  /// sans lui, la création est une action à elle seule.
   ///
   /// Lève [UnwritableEntityException] si l’entité existe déjà ou a été
   /// supprimée.
@@ -47,6 +49,7 @@ class LocalWriter {
     required String entityId,
     required Map<String, Object?> createdValue,
     required String authorId,
+    String? actionId,
   }) async {
     final SyncedEntityRepository entityRepository = _entityRepositoryLocator
         .getRepository(entityType);
@@ -71,6 +74,7 @@ class LocalWriter {
         entityId: entityId,
         value: createdValue,
         authorId: authorId,
+        actionId: actionId,
       );
       await entityRepository.create(operation);
       await _operationQueueRepository.add(operation);
@@ -169,6 +173,7 @@ class LocalWriter {
     String? field,
     Object? value,
     Hlc? previousHlc,
+    String? actionId,
   }) async {
     final HlcFactory hlcFactory = HlcFactory(
       clock: _clock,
@@ -181,7 +186,7 @@ class LocalWriter {
 
     return Operation(
       id: _ulid.generate(),
-      actionId: _ulid.generate(),
+      actionId: actionId ?? _ulid.generate(),
       authorId: authorId,
       kind: kind,
       entityType: entityType,
