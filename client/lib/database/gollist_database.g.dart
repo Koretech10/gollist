@@ -2705,8 +2705,24 @@ class $DeviceStateTableTable extends DeviceStateTable
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       ).withConverter<Hlc?>($DeviceStateTableTable.$converterlastHlcn);
+  static const VerificationMeta _lastServerSequenceMeta =
+      const VerificationMeta('lastServerSequence');
   @override
-  List<GeneratedColumn> get $columns => [id, deviceId, lastHlc];
+  late final GeneratedColumn<int> lastServerSequence = GeneratedColumn<int>(
+    'last_server_sequence',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant<int>(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    deviceId,
+    lastHlc,
+    lastServerSequence,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2729,6 +2745,15 @@ class $DeviceStateTableTable extends DeviceStateTable
       );
     } else if (isInserting) {
       context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('last_server_sequence')) {
+      context.handle(
+        _lastServerSequenceMeta,
+        lastServerSequence.isAcceptableOrUnknown(
+          data['last_server_sequence']!,
+          _lastServerSequenceMeta,
+        ),
+      );
     }
     return context;
   }
@@ -2753,6 +2778,10 @@ class $DeviceStateTableTable extends DeviceStateTable
           data['${effectivePrefix}last_hlc'],
         ),
       ),
+      lastServerSequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_server_sequence'],
+      )!,
     );
   }
 
@@ -2776,7 +2805,16 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
 
   /// Dernier HLC créé ou reçu, vide tant qu’il n’y en a aucun.
   final Hlc? lastHlc;
-  const DeviceState({required this.id, required this.deviceId, this.lastHlc});
+
+  /// Numéro de séquence de la dernière opération du serveur appliquée à la
+  /// base locale, 0 s’il n’y en a aucune.
+  final int lastServerSequence;
+  const DeviceState({
+    required this.id,
+    required this.deviceId,
+    this.lastHlc,
+    required this.lastServerSequence,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2787,6 +2825,7 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
         $DeviceStateTableTable.$converterlastHlcn.toSql(lastHlc),
       );
     }
+    map['last_server_sequence'] = Variable<int>(lastServerSequence);
     return map;
   }
 
@@ -2797,6 +2836,7 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
       lastHlc: lastHlc == null && nullToAbsent
           ? const Value.absent()
           : Value(lastHlc),
+      lastServerSequence: Value(lastServerSequence),
     );
   }
 
@@ -2809,6 +2849,7 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
       id: serializer.fromJson<int>(json['id']),
       deviceId: serializer.fromJson<String>(json['deviceId']),
       lastHlc: serializer.fromJson<Hlc?>(json['lastHlc']),
+      lastServerSequence: serializer.fromJson<int>(json['lastServerSequence']),
     );
   }
   @override
@@ -2818,6 +2859,7 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
       'id': serializer.toJson<int>(id),
       'deviceId': serializer.toJson<String>(deviceId),
       'lastHlc': serializer.toJson<Hlc?>(lastHlc),
+      'lastServerSequence': serializer.toJson<int>(lastServerSequence),
     };
   }
 
@@ -2825,16 +2867,21 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
     int? id,
     String? deviceId,
     Value<Hlc?> lastHlc = const Value.absent(),
+    int? lastServerSequence,
   }) => DeviceState(
     id: id ?? this.id,
     deviceId: deviceId ?? this.deviceId,
     lastHlc: lastHlc.present ? lastHlc.value : this.lastHlc,
+    lastServerSequence: lastServerSequence ?? this.lastServerSequence,
   );
   DeviceState copyWithCompanion(DeviceStateTableCompanion data) {
     return DeviceState(
       id: data.id.present ? data.id.value : this.id,
       deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
       lastHlc: data.lastHlc.present ? data.lastHlc.value : this.lastHlc,
+      lastServerSequence: data.lastServerSequence.present
+          ? data.lastServerSequence.value
+          : this.lastServerSequence,
     );
   }
 
@@ -2843,45 +2890,53 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
     return (StringBuffer('DeviceState(')
           ..write('id: $id, ')
           ..write('deviceId: $deviceId, ')
-          ..write('lastHlc: $lastHlc')
+          ..write('lastHlc: $lastHlc, ')
+          ..write('lastServerSequence: $lastServerSequence')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, deviceId, lastHlc);
+  int get hashCode => Object.hash(id, deviceId, lastHlc, lastServerSequence);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is DeviceState &&
           other.id == this.id &&
           other.deviceId == this.deviceId &&
-          other.lastHlc == this.lastHlc);
+          other.lastHlc == this.lastHlc &&
+          other.lastServerSequence == this.lastServerSequence);
 }
 
 class DeviceStateTableCompanion extends UpdateCompanion<DeviceState> {
   final Value<int> id;
   final Value<String> deviceId;
   final Value<Hlc?> lastHlc;
+  final Value<int> lastServerSequence;
   const DeviceStateTableCompanion({
     this.id = const Value.absent(),
     this.deviceId = const Value.absent(),
     this.lastHlc = const Value.absent(),
+    this.lastServerSequence = const Value.absent(),
   });
   DeviceStateTableCompanion.insert({
     this.id = const Value.absent(),
     required String deviceId,
     this.lastHlc = const Value.absent(),
+    this.lastServerSequence = const Value.absent(),
   }) : deviceId = Value(deviceId);
   static Insertable<DeviceState> custom({
     Expression<int>? id,
     Expression<String>? deviceId,
     Expression<String>? lastHlc,
+    Expression<int>? lastServerSequence,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (deviceId != null) 'device_id': deviceId,
       if (lastHlc != null) 'last_hlc': lastHlc,
+      if (lastServerSequence != null)
+        'last_server_sequence': lastServerSequence,
     });
   }
 
@@ -2889,11 +2944,13 @@ class DeviceStateTableCompanion extends UpdateCompanion<DeviceState> {
     Value<int>? id,
     Value<String>? deviceId,
     Value<Hlc?>? lastHlc,
+    Value<int>? lastServerSequence,
   }) {
     return DeviceStateTableCompanion(
       id: id ?? this.id,
       deviceId: deviceId ?? this.deviceId,
       lastHlc: lastHlc ?? this.lastHlc,
+      lastServerSequence: lastServerSequence ?? this.lastServerSequence,
     );
   }
 
@@ -2911,6 +2968,9 @@ class DeviceStateTableCompanion extends UpdateCompanion<DeviceState> {
         $DeviceStateTableTable.$converterlastHlcn.toSql(lastHlc.value),
       );
     }
+    if (lastServerSequence.present) {
+      map['last_server_sequence'] = Variable<int>(lastServerSequence.value);
+    }
     return map;
   }
 
@@ -2919,7 +2979,334 @@ class DeviceStateTableCompanion extends UpdateCompanion<DeviceState> {
     return (StringBuffer('DeviceStateTableCompanion(')
           ..write('id: $id, ')
           ..write('deviceId: $deviceId, ')
-          ..write('lastHlc: $lastHlc')
+          ..write('lastHlc: $lastHlc, ')
+          ..write('lastServerSequence: $lastServerSequence')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OrphanTombstoneTableTable extends OrphanTombstoneTable
+    with TableInfo<$OrphanTombstoneTableTable, OrphanTombstone> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OrphanTombstoneTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityTypeMeta = const VerificationMeta(
+    'entityType',
+  );
+  @override
+  late final GeneratedColumn<String> entityType = GeneratedColumn<String>(
+    'entity_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Hlc, String> deletedHlc =
+      GeneratedColumn<String>(
+        'deleted_hlc',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Hlc>($OrphanTombstoneTableTable.$converterdeletedHlc);
+  @override
+  List<GeneratedColumn> get $columns => [
+    entityId,
+    entityType,
+    deletedAt,
+    deletedHlc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'orphan_tombstone';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OrphanTombstone> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('entity_type')) {
+      context.handle(
+        _entityTypeMeta,
+        entityType.isAcceptableOrUnknown(data['entity_type']!, _entityTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityTypeMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deletedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entityId};
+  @override
+  OrphanTombstone map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OrphanTombstone(
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      entityType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_type'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      )!,
+      deletedHlc: $OrphanTombstoneTableTable.$converterdeletedHlc.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}deleted_hlc'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $OrphanTombstoneTableTable createAlias(String alias) {
+    return $OrphanTombstoneTableTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Hlc, String> $converterdeletedHlc = const HlcConverter();
+}
+
+class OrphanTombstone extends DataClass implements Insertable<OrphanTombstone> {
+  final String entityId;
+
+  /// Type de l’entité dans le protocole.
+  final String entityType;
+  final DateTime deletedAt;
+  final Hlc deletedHlc;
+  const OrphanTombstone({
+    required this.entityId,
+    required this.entityType,
+    required this.deletedAt,
+    required this.deletedHlc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['entity_id'] = Variable<String>(entityId);
+    map['entity_type'] = Variable<String>(entityType);
+    map['deleted_at'] = Variable<DateTime>(deletedAt);
+    {
+      map['deleted_hlc'] = Variable<String>(
+        $OrphanTombstoneTableTable.$converterdeletedHlc.toSql(deletedHlc),
+      );
+    }
+    return map;
+  }
+
+  OrphanTombstoneTableCompanion toCompanion(bool nullToAbsent) {
+    return OrphanTombstoneTableCompanion(
+      entityId: Value(entityId),
+      entityType: Value(entityType),
+      deletedAt: Value(deletedAt),
+      deletedHlc: Value(deletedHlc),
+    );
+  }
+
+  factory OrphanTombstone.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OrphanTombstone(
+      entityId: serializer.fromJson<String>(json['entityId']),
+      entityType: serializer.fromJson<String>(json['entityType']),
+      deletedAt: serializer.fromJson<DateTime>(json['deletedAt']),
+      deletedHlc: serializer.fromJson<Hlc>(json['deletedHlc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'entityId': serializer.toJson<String>(entityId),
+      'entityType': serializer.toJson<String>(entityType),
+      'deletedAt': serializer.toJson<DateTime>(deletedAt),
+      'deletedHlc': serializer.toJson<Hlc>(deletedHlc),
+    };
+  }
+
+  OrphanTombstone copyWith({
+    String? entityId,
+    String? entityType,
+    DateTime? deletedAt,
+    Hlc? deletedHlc,
+  }) => OrphanTombstone(
+    entityId: entityId ?? this.entityId,
+    entityType: entityType ?? this.entityType,
+    deletedAt: deletedAt ?? this.deletedAt,
+    deletedHlc: deletedHlc ?? this.deletedHlc,
+  );
+  OrphanTombstone copyWithCompanion(OrphanTombstoneTableCompanion data) {
+    return OrphanTombstone(
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      entityType: data.entityType.present
+          ? data.entityType.value
+          : this.entityType,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      deletedHlc: data.deletedHlc.present
+          ? data.deletedHlc.value
+          : this.deletedHlc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OrphanTombstone(')
+          ..write('entityId: $entityId, ')
+          ..write('entityType: $entityType, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('deletedHlc: $deletedHlc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(entityId, entityType, deletedAt, deletedHlc);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OrphanTombstone &&
+          other.entityId == this.entityId &&
+          other.entityType == this.entityType &&
+          other.deletedAt == this.deletedAt &&
+          other.deletedHlc == this.deletedHlc);
+}
+
+class OrphanTombstoneTableCompanion extends UpdateCompanion<OrphanTombstone> {
+  final Value<String> entityId;
+  final Value<String> entityType;
+  final Value<DateTime> deletedAt;
+  final Value<Hlc> deletedHlc;
+  final Value<int> rowid;
+  const OrphanTombstoneTableCompanion({
+    this.entityId = const Value.absent(),
+    this.entityType = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.deletedHlc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OrphanTombstoneTableCompanion.insert({
+    required String entityId,
+    required String entityType,
+    required DateTime deletedAt,
+    required Hlc deletedHlc,
+    this.rowid = const Value.absent(),
+  }) : entityId = Value(entityId),
+       entityType = Value(entityType),
+       deletedAt = Value(deletedAt),
+       deletedHlc = Value(deletedHlc);
+  static Insertable<OrphanTombstone> custom({
+    Expression<String>? entityId,
+    Expression<String>? entityType,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? deletedHlc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (entityId != null) 'entity_id': entityId,
+      if (entityType != null) 'entity_type': entityType,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (deletedHlc != null) 'deleted_hlc': deletedHlc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OrphanTombstoneTableCompanion copyWith({
+    Value<String>? entityId,
+    Value<String>? entityType,
+    Value<DateTime>? deletedAt,
+    Value<Hlc>? deletedHlc,
+    Value<int>? rowid,
+  }) {
+    return OrphanTombstoneTableCompanion(
+      entityId: entityId ?? this.entityId,
+      entityType: entityType ?? this.entityType,
+      deletedAt: deletedAt ?? this.deletedAt,
+      deletedHlc: deletedHlc ?? this.deletedHlc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (entityType.present) {
+      map['entity_type'] = Variable<String>(entityType.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (deletedHlc.present) {
+      map['deleted_hlc'] = Variable<String>(
+        $OrphanTombstoneTableTable.$converterdeletedHlc.toSql(deletedHlc.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OrphanTombstoneTableCompanion(')
+          ..write('entityId: $entityId, ')
+          ..write('entityType: $entityType, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('deletedHlc: $deletedHlc, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -2936,6 +3323,8 @@ abstract class _$GollistDatabase extends GeneratedDatabase {
   late final $DeviceStateTableTable deviceStateTable = $DeviceStateTableTable(
     this,
   );
+  late final $OrphanTombstoneTableTable orphanTombstoneTable =
+      $OrphanTombstoneTableTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2946,6 +3335,7 @@ abstract class _$GollistDatabase extends GeneratedDatabase {
     itemTable,
     operationQueueTable,
     deviceStateTable,
+    orphanTombstoneTable,
   ];
   @override
   DriftDatabaseOptions get options =>

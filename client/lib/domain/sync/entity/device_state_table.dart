@@ -18,6 +18,12 @@ class DeviceStateTable extends Table {
   /// Dernier HLC créé ou reçu, vide tant qu’il n’y en a aucun.
   late final TextColumn lastHlc = text().map(const HlcConverter()).nullable()();
 
+  /// Numéro de séquence de la dernière opération du serveur appliquée à la
+  /// base locale, 0 s’il n’y en a aucune.
+  late final IntColumn lastServerSequence = integer().withDefault(
+    const Constant<int>(0),
+  )();
+
   @override
   Set<Column<Object>> get primaryKey => <Column<Object>>{id};
 }

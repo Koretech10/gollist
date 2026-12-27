@@ -8,6 +8,7 @@ import 'package:gollist/domain/shopping_list/entity/item_table.dart';
 import 'package:gollist/domain/shopping_list/entity/shopping_list_table.dart';
 import 'package:gollist/domain/sync/entity/device_state_table.dart';
 import 'package:gollist/domain/sync/entity/operation_queue_table.dart';
+import 'package:gollist/domain/sync/entity/orphan_tombstone_table.dart';
 import 'package:gollist/domain/sync/enum/operation_kind.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 
@@ -21,6 +22,7 @@ part 'gollist_database.g.dart';
     ItemTable,
     OperationQueueTable,
     DeviceStateTable,
+    OrphanTombstoneTable,
   ],
 )
 class GollistDatabase extends _$GollistDatabase {
@@ -35,7 +37,7 @@ class GollistDatabase extends _$GollistDatabase {
   // migration testée (docs/normes/client.md §5). drift_dev ne lit ce numéro
   // que s'il est écrit avec « => ».
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration {
@@ -47,6 +49,13 @@ class GollistDatabase extends _$GollistDatabase {
           await migrator.createTable(schema.item);
           await migrator.createTable(schema.operationQueue);
           await migrator.createTable(schema.deviceState);
+        },
+        from2To3: (Migrator migrator, Schema3 schema) async {
+          await migrator.addColumn(
+            schema.deviceState,
+            schema.deviceState.lastServerSequence,
+          );
+          await migrator.createTable(schema.orphanTombstone);
         },
       ),
     );
