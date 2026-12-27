@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:gollist/api/json_response_decoder.dart';
 import 'package:gollist/domain/sync/exception/catch_up_failed_exception.dart';
 import 'package:gollist/domain/sync/exception/full_resync_required_exception.dart';
+import 'package:gollist/domain/sync/exception/outdated_application_exception.dart';
 import 'package:gollist/domain/sync/exception/push_failed_exception.dart';
 import 'package:gollist/domain/sync/service/operation_transport.dart';
+import 'package:gollist/domain/sync/util/protocol_version.dart';
 import 'package:gollist/domain/sync/value_object/operation.dart';
 import 'package:gollist/domain/sync/value_object/operation_catch_up.dart';
 import 'package:gollist/domain/sync/value_object/recorded_operation.dart';
@@ -18,6 +20,7 @@ class HttpOperationTransport implements OperationTransport {
   HttpOperationTransport(this._httpClient);
 
   static const JsonResponseDecoder _responseDecoder = JsonResponseDecoder();
+  static const String _protocolVersionHeader = 'Gollist-Protocol-Version';
   static const Duration _timeout = Duration(seconds: 30);
 
   final http.Client _httpClient;
@@ -32,9 +35,7 @@ class HttpOperationTransport implements OperationTransport {
       operations: operations,
     );
 
-    if (response.statusCode == 401) {
-      throw SessionRefusedException.forInstance(session.instanceUrl);
-    }
+    _checkAccess(response, session.instanceUrl);
     if (response.statusCode != 200) {
       throw PushFailedException.forStatusCode(response.statusCode);
     }
@@ -52,11 +53,10 @@ class HttpOperationTransport implements OperationTransport {
       lastKnownSequence: lastKnownSequence,
     );
 
+    _checkAccess(response, session.instanceUrl);
     switch (response.statusCode) {
       case 200:
         return _readOperationCatchUp(response, session.instanceUrl);
-      case 401:
-        throw SessionRefusedException.forInstance(session.instanceUrl);
       case 410:
         throw FullResyncRequiredException.forLastKnownSequence(
           lastKnownSequence,
@@ -64,6 +64,24 @@ class HttpOperationTransport implements OperationTransport {
     }
 
     throw CatchUpFailedException.forStatusCode(response.statusCode);
+  }
+
+  /// Refus communs à toute la synchronisation.
+  void _checkAccess(http.Response response, Uri instanceUrl) {
+    switch (response.statusCode) {
+      case 401:
+        throw SessionRefusedException.forInstance(instanceUrl);
+      case 426:
+        throw OutdatedApplicationException.forInstance(instanceUrl);
+    }
+  }
+
+  Map<String, String> _createHeaders(Session session) {
+    return <String, String>{
+      'Accept': 'application/json',
+      'Authorization': 'Bearer ${session.token}',
+      _protocolVersionHeader: ProtocolVersion.current.toString(),
+    };
   }
 
   Future<http.Response> _sendBatch({
@@ -75,8 +93,7 @@ class HttpOperationTransport implements OperationTransport {
           .post(
             session.instanceUrl.resolve('/api/operations'),
             headers: <String, String>{
-              'Accept': 'application/json',
-              'Authorization': 'Bearer ${session.token}',
+              ..._createHeaders(session),
               'Content-Type': 'application/json',
             },
             body: jsonEncode(<String, Object>{
@@ -104,10 +121,7 @@ class HttpOperationTransport implements OperationTransport {
             session.instanceUrl.resolve(
               '/api/operations?since=$lastKnownSequence',
             ),
-            headers: <String, String>{
-              'Accept': 'application/json',
-              'Authorization': 'Bearer ${session.token}',
-            },
+            headers: _createHeaders(session),
           )
           .timeout(_timeout);
     } on Exception {

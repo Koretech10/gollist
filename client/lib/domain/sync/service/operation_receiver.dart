@@ -3,6 +3,9 @@ import 'dart:math';
 import 'package:gollist/domain/core/repository/transaction_runner.dart';
 import 'package:gollist/domain/core/util/clock.dart';
 import 'package:gollist/domain/sync/exception/catch_up_failed_exception.dart';
+import 'package:gollist/domain/sync/exception/outdated_application_exception.dart';
+import 'package:gollist/domain/sync/exception/unknown_sync_entity_type_exception.dart';
+import 'package:gollist/domain/sync/exception/unknown_sync_field_exception.dart';
 import 'package:gollist/domain/sync/factory/hlc_factory.dart';
 import 'package:gollist/domain/sync/repository/device_id_repository.dart';
 import 'package:gollist/domain/sync/repository/last_hlc_repository.dart';
@@ -43,7 +46,10 @@ class OperationReceiver {
   final Clock _clock;
 
   /// Se termine quand l’appareil a tout reçu, ou lève l’exception du
-  /// transport à la première erreur. À ne pas lancer deux fois en même temps.
+  /// transport à la première erreur. Un type ou un champ inconnu vient d’un
+  /// serveur plus récent : OutdatedApplicationException arrête alors la
+  /// lecture du journal, sans rien sauter. À ne pas lancer deux fois en même
+  /// temps.
   Future<void> catchUp(Session session) async {
     bool hasMore = true;
     while (hasMore) {
@@ -71,7 +77,17 @@ class OperationReceiver {
           start + maxTransactionSize,
           recordedOperations.length,
         );
-        await _applyBatch(recordedOperations.sublist(start, end));
+        try {
+          await _applyBatch(recordedOperations.sublist(start, end));
+        } on UnknownSyncEntityTypeException catch (exception) {
+          throw OutdatedApplicationException.forUnknownContent(
+            exception.message,
+          );
+        } on UnknownSyncFieldException catch (exception) {
+          throw OutdatedApplicationException.forUnknownContent(
+            exception.message,
+          );
+        }
       }
     }
   }

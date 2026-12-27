@@ -8,6 +8,7 @@ abstract interface class OperationTransport {
   /// celles que le serveur connaissait déjà.
   ///
   /// Lève SessionRefusedException si le jeton n’est plus accepté,
+  /// OutdatedApplicationException si l’application est trop ancienne,
   /// PushFailedException pour tout autre échec.
   Future<Set<String>> push({
     required Session session,
@@ -18,6 +19,7 @@ abstract interface class OperationTransport {
   /// [lastKnownSequence], 0 pour toutes.
   ///
   /// Lève SessionRefusedException si le jeton n’est plus accepté,
+  /// OutdatedApplicationException si l’application est trop ancienne,
   /// FullResyncRequiredException si le journal ne remonte pas assez loin,
   /// CatchUpFailedException pour tout autre échec.
   Future<OperationCatchUp> catchUp({

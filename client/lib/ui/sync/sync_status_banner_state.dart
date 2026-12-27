@@ -1,29 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gollist/domain/sync/enum/sync_status.dart';
-import 'package:gollist/ui/sync/session_refused_banner.dart';
+import 'package:gollist/ui/sync/sync_status_banner.dart';
 import 'package:gollist/ui/sync/sync_status_provider.dart';
 import 'package:gollist/ui/user/log_in_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
-class SessionRefusedBannerState extends ConsumerState<SessionRefusedBanner> {
+class SyncStatusBannerState extends ConsumerState<SyncStatusBanner> {
   /// Limite des écrans étroits de Material 3.
   static const double _compactWidth = 600;
-  static const Text _message = Text(
-    'Veuillez vous reconnecter pour rester synchronisé avec vos listes.',
-  );
-  static const String _actionLabel = 'Se reconnecter';
 
-  bool _isBannerShown = false;
+  SyncStatus _shownStatus = SyncStatus.active;
   bool _isShownAtBottom = false;
 
   @override
   Widget build(BuildContext context) {
-    final bool isSessionRefused =
-        ref.watch(syncStatusProvider) == SyncStatus.sessionRefused;
+    final SyncStatus syncStatus = ref.watch(syncStatusProvider);
     final bool isCompact = MediaQuery.sizeOf(context).width < _compactWidth;
 
-    if (isSessionRefused != _isBannerShown || isCompact != _isShownAtBottom) {
-      _isBannerShown = isSessionRefused;
+    if (syncStatus != _shownStatus || isCompact != _isShownAtBottom) {
+      _shownStatus = syncStatus;
       _isShownAtBottom = isCompact;
       // Un bandeau s’affiche par un appel, interdit pendant build().
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
@@ -39,22 +34,48 @@ class SessionRefusedBannerState extends ConsumerState<SessionRefusedBanner> {
       return;
     }
 
+    _hideBanner();
+    switch (_shownStatus) {
+      case SyncStatus.active:
+        break;
+      case SyncStatus.sessionRefused:
+        _showBanner(
+          message:
+              'Veuillez vous reconnecter pour rester synchronisé avec vos '
+              'listes.',
+          actionLabel: 'Se reconnecter',
+          onAction: _openLogInScreen,
+        );
+      case SyncStatus.applicationOutdated:
+        _showBanner(
+          message:
+              'Veuillez mettre à jour l’application pour rester synchronisé '
+              'avec vos listes.',
+          actionLabel: 'Masquer',
+          onAction: _hideBanner,
+        );
+    }
+  }
+
+  void _hideBanner() {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     messenger.removeCurrentSnackBar();
     messenger.removeCurrentMaterialBanner();
-    if (!_isBannerShown) {
-      return;
-    }
+  }
+
+  void _showBanner({
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+  }) {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
 
     if (_isShownAtBottom) {
       messenger.showSnackBar(
         SnackBar(
-          content: _message,
-          action: SnackBarAction(
-            label: _actionLabel,
-            onPressed: _openLogInScreen,
-          ),
-          // Affiché tant que la session est refusée.
+          content: Text(message),
+          action: SnackBarAction(label: actionLabel, onPressed: onAction),
+          // Affiché tant que la synchronisation est arrêtée.
           persist: true,
           dismissDirection: DismissDirection.none,
         ),
@@ -62,12 +83,9 @@ class SessionRefusedBannerState extends ConsumerState<SessionRefusedBanner> {
     } else {
       messenger.showMaterialBanner(
         MaterialBanner(
-          content: _message,
+          content: Text(message),
           actions: <Widget>[
-            TextButton(
-              onPressed: _openLogInScreen,
-              child: const Text(_actionLabel),
-            ),
+            TextButton(onPressed: onAction, child: Text(actionLabel)),
           ],
         ),
       );

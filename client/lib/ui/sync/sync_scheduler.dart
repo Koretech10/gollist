@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:gollist/domain/sync/exception/catch_up_failed_exception.dart';
 import 'package:gollist/domain/sync/exception/full_resync_required_exception.dart';
+import 'package:gollist/domain/sync/exception/outdated_application_exception.dart';
 import 'package:gollist/domain/sync/exception/push_failed_exception.dart';
-import 'package:gollist/domain/sync/exception/unknown_sync_entity_type_exception.dart';
-import 'package:gollist/domain/sync/exception/unknown_sync_field_exception.dart';
 import 'package:gollist/domain/sync/repository/operation_queue_repository.dart';
 import 'package:gollist/domain/sync/service/operation_queue_sender.dart';
 import 'package:gollist/domain/sync/service/operation_receiver.dart';
@@ -24,6 +23,7 @@ class SyncScheduler {
     required this._operationQueueSender,
     required this._operationReceiver,
     required this._onSessionRefused,
+    required this._onApplicationOutdated,
   });
 
   static const Duration retryDelay = Duration(seconds: 15);
@@ -33,6 +33,7 @@ class SyncScheduler {
   final OperationQueueSender _operationQueueSender;
   final OperationReceiver _operationReceiver;
   final void Function() _onSessionRefused;
+  final void Function() _onApplicationOutdated;
 
   StreamSubscription<int>? _operationCountSubscription;
   Timer? _retryTimer;
@@ -97,13 +98,20 @@ class SyncScheduler {
         _scheduleRetry();
       }
     } on SessionRefusedException {
-      // Une nouvelle session crée un nouvel objet : celui-ci a fini.
-      if (!_isStopped) {
-        stop();
-        _onSessionRefused();
-      }
+      _stopFor(_onSessionRefused);
+    } on OutdatedApplicationException {
+      _stopFor(_onApplicationOutdated);
     } finally {
       _isSynchronizing = false;
+    }
+  }
+
+  /// Arrête toute synchronisation : seuls une nouvelle session ou un nouveau
+  /// lancement de l’application créent un autre objet.
+  void _stopFor(void Function() onStopped) {
+    if (!_isStopped) {
+      stop();
+      onStopped();
     }
   }
 
@@ -138,11 +146,6 @@ class SyncScheduler {
       return false;
     } on FullResyncRequiredException {
       // Réessayer n’y changerait rien : il faut un instantané du serveur.
-    } on UnknownSyncEntityTypeException {
-      // Le serveur est plus récent que l’application : la suite du journal
-      // attend sa mise à jour, sans rien sauter.
-    } on UnknownSyncFieldException {
-      // Même cas, pour un champ.
     }
 
     return true;

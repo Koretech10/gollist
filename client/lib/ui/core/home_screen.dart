@@ -1,4 +1,4 @@
-import 'package:gollist/ui/sync/session_refused_banner.dart';
+import 'package:gollist/ui/sync/sync_status_banner.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Écran d'accueil provisoire, remplacé par les listes de courses.
@@ -12,7 +12,7 @@ class HomeScreen extends StatelessWidget {
     return ScaffoldMessenger(
       child: Scaffold(
         appBar: AppBar(title: const Text('Gollist')),
-        body: SessionRefusedBanner(
+        body: SyncStatusBanner(
           child: Center(
             child: Text(
               'Vos listes de courses',

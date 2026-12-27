@@ -5,6 +5,7 @@ import 'package:gollist/api/sync/http_operation_transport.dart';
 import 'package:gollist/domain/sync/enum/operation_kind.dart';
 import 'package:gollist/domain/sync/exception/catch_up_failed_exception.dart';
 import 'package:gollist/domain/sync/exception/full_resync_required_exception.dart';
+import 'package:gollist/domain/sync/exception/outdated_application_exception.dart';
 import 'package:gollist/domain/sync/exception/push_failed_exception.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 import 'package:gollist/domain/sync/value_object/operation.dart';
@@ -60,6 +61,7 @@ void main() {
       'https://gollist.exemple.fr/api/operations',
     );
     expect(sentRequest.headers['Authorization'], 'Bearer jeton');
+    expect(sentRequest.headers['Gollist-Protocol-Version'], '1');
     expect(jsonDecode(sentRequest.body), <String, Object>{
       'operations': <Map<String, Object?>>[
         <String, Object?>{
@@ -137,11 +139,23 @@ void main() {
       'https://gollist.exemple.fr/api/operations?since=41',
     );
     expect(sentRequest.headers['Authorization'], 'Bearer jeton');
+    expect(sentRequest.headers['Gollist-Protocol-Version'], '1');
     expect(operationCatchUp.hasMore, isTrue);
     expect(operationCatchUp.operations.single.serverSequence, 42);
     expect(
       operationCatchUp.operations.single.operation.toJson(),
       operation.toJson(),
+    );
+  });
+
+  test('signale une application trop ancienne pour le serveur', () async {
+    await expectLater(
+      push((http.Request _) async => http.Response('{}', 426)),
+      throwsA(isA<OutdatedApplicationException>()),
+    );
+    await expectLater(
+      catchUp((http.Request _) async => http.Response('{}', 426)),
+      throwsA(isA<OutdatedApplicationException>()),
     );
   });
 

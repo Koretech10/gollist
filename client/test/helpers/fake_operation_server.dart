@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:gollist/domain/sync/exception/catch_up_failed_exception.dart';
 import 'package:gollist/domain/sync/exception/full_resync_required_exception.dart';
+import 'package:gollist/domain/sync/exception/outdated_application_exception.dart';
 import 'package:gollist/domain/sync/exception/push_failed_exception.dart';
 import 'package:gollist/domain/sync/service/operation_transport.dart';
 import 'package:gollist/domain/sync/value_object/operation.dart';
@@ -25,6 +26,9 @@ class FakeOperationServer implements OperationTransport {
   bool isReachable = true;
   bool acceptsSession = true;
 
+  /// Faux pour un serveur plus récent que l’application.
+  bool acceptsProtocolVersion = true;
+
   /// Numéros des envois, à partir de 1, enregistrés sans que leur réponse
   /// arrive à l’appareil.
   Set<int> pushesWithLostResponse = <int>{};
@@ -46,6 +50,9 @@ class FakeOperationServer implements OperationTransport {
     }
     if (!acceptsSession) {
       throw SessionRefusedException.forInstance(session.instanceUrl);
+    }
+    if (!acceptsProtocolVersion) {
+      throw OutdatedApplicationException.forInstance(session.instanceUrl);
     }
 
     final Set<String> recordedOperationIds = <String>{
@@ -76,6 +83,9 @@ class FakeOperationServer implements OperationTransport {
     }
     if (!acceptsSession) {
       throw SessionRefusedException.forInstance(session.instanceUrl);
+    }
+    if (!acceptsProtocolVersion) {
+      throw OutdatedApplicationException.forInstance(session.instanceUrl);
     }
     if (lastKnownSequence > recordedOperations.length) {
       throw FullResyncRequiredException.forLastKnownSequence(lastKnownSequence);

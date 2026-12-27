@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gollist/database/gollist_database.dart';
 import 'package:gollist/domain/sync/exception/catch_up_failed_exception.dart';
 import 'package:gollist/domain/sync/exception/full_resync_required_exception.dart';
-import 'package:gollist/domain/sync/exception/unknown_sync_entity_type_exception.dart';
+import 'package:gollist/domain/sync/exception/outdated_application_exception.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 
 import '../../../helpers/fake_operation_server.dart';
@@ -204,7 +204,7 @@ void main() {
 
     await expectLater(
       tablet.catchUp(),
-      throwsA(isA<UnknownSyncEntityTypeException>()),
+      throwsA(isA<OutdatedApplicationException>()),
     );
 
     final DeviceState deviceState = await tablet.local.database

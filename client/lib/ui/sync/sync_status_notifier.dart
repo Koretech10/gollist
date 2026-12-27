@@ -28,6 +28,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       operationQueueSender: ref.watch(operationQueueSenderProvider),
       operationReceiver: ref.watch(operationReceiverProvider),
       onSessionRefused: _handleSessionRefusal,
+      onApplicationOutdated: _handleOutdatedApplication,
     );
     final AppLifecycleListener appLifecycleListener = AppLifecycleListener(
       onResume: syncScheduler.resume,
@@ -42,5 +43,9 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
 
   void _handleSessionRefusal() {
     state = SyncStatus.sessionRefused;
+  }
+
+  void _handleOutdatedApplication() {
+    state = SyncStatus.applicationOutdated;
   }
 }

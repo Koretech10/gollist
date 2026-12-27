@@ -5,8 +5,7 @@ import 'package:gollist/api/sync/operation_transport_provider.dart';
 import 'package:gollist/domain/sync/enum/operation_kind.dart';
 import 'package:gollist/domain/sync/exception/catch_up_failed_exception.dart';
 import 'package:gollist/domain/sync/exception/full_resync_required_exception.dart';
-import 'package:gollist/domain/sync/exception/unknown_sync_entity_type_exception.dart';
-import 'package:gollist/domain/sync/exception/unknown_sync_field_exception.dart';
+import 'package:gollist/domain/sync/exception/outdated_application_exception.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 import 'package:gollist/domain/sync/value_object/operation.dart';
 import 'package:gollist/domain/user/exception/session_refused_exception.dart';
@@ -207,27 +206,65 @@ void main() {
     expect(receiver.catchUpCount, 3);
   });
 
-  testWidgets('ne réessaie pas en boucle un rattrapage sans issue, et envoie '
+  testWidgets('ne redemande pas en boucle un journal trop court, et envoie '
       'toujours', (WidgetTester tester) async {
-    final List<Exception> hopelessFailures = <Exception>[
-      FullResyncRequiredException.forLastKnownSequence(7),
-      UnknownSyncEntityTypeException.forEntityType('ListTemplate'),
-      UnknownSyncFieldException.forEntityTypeAndField('Item', 'color'),
-    ];
-    receiver.failure = hopelessFailures.first;
+    receiver.failure = FullResyncRequiredException.forLastKnownSequence(7);
+    await queueOperation(1);
+
+    await pumpApp(tester);
+    final int catchUpCountAtOpening = receiver.catchUpCount;
+    await tester.pump(SyncScheduler.retryDelay * 2);
+
+    expect(receiver.catchUpCount, catchUpCountAtOpening);
+    expect(server.recordedOperations, hasLength(1));
+  });
+
+  testWidgets('une application trop ancienne ne synchronise plus rien, et le '
+      'dit', (WidgetTester tester) async {
+    server.acceptsProtocolVersion = false;
+    await queueOperation(1);
     await pumpApp(tester);
 
-    for (int index = 0; index < hopelessFailures.length; index++) {
-      receiver
-        ..failure = hopelessFailures[index]
-        ..catchUpCount = 0;
-      await queueOperation(index + 1);
-      await tester.pump();
-      await tester.pump(SyncScheduler.retryDelay * 2);
+    expect(
+      find.textContaining('Veuillez mettre à jour l’application'),
+      findsOneWidget,
+    );
+    expect(find.text('Vos listes de courses'), findsOneWidget);
 
-      expect(receiver.catchUpCount, 1);
-      expect(server.recordedOperations, hasLength(index + 1));
-    }
+    // Ni nouvelle opération, ni retour au premier plan, ni délai n’y change
+    // rien : la file attend la mise à jour.
+    await queueOperation(2);
+    sendToBackground(tester);
+    bringToForeground(tester);
+    await tester.pump(SyncScheduler.retryDelay * 2);
+    expect(server.pushCount, 1);
+    expect(receiver.catchUpCount, 0);
+    expect(queue.queuedOperations, hasLength(2));
+
+    await tester.tap(find.text('Masquer'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Veuillez mettre à jour l’application'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('un contenu inconnu reçu du serveur arrête aussi l’envoi', (
+    WidgetTester tester,
+  ) async {
+    receiver.failure = OutdatedApplicationException.forUnknownContent(
+      'ListTemplate',
+    );
+    await pumpApp(tester);
+
+    await queueOperation(1);
+    await tester.pump();
+
+    expect(server.pushCount, 0);
+    expect(
+      find.textContaining('Veuillez mettre à jour l’application'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('un rattrapage refusé affiche aussi le bandeau', (
