@@ -42,7 +42,7 @@ Même découpage que le serveur (`server.md` §2), quand il a un sens côté cli
 ```
 lib/
 ├── main.dart                 # point d’entrée : lance GollistApp
-├── gollist_app.dart          # racine de l’application : thèmes, écran d’accueil
+├── gollist_app.dart          # racine de l’application : thèmes, écran de connexion ou d’accueil
 ├── domain/
 │   ├── core/
 │   │   ├── repository/       # TransactionRunner : transaction de la base locale, sans dépendre de drift
@@ -61,15 +61,16 @@ lib/
 │   ├── shopping_list/        # listes, catégories, articles ; mêmes sous-dossiers, dont :
 │   │   └── util/             # Dart pur : grammaire F14, normalisation des désignations, détection et cumul des doublons F15
 │   ├── template/
-│   └── user/
-├── repository/<domaine>/     # requêtes drift (équivalent des repositories Doctrine)
+│   └── user/                 # connexion et session ; service/Authenticator est une interface, implémentée dans lib/api/
+├── repository/<domaine>/     # requêtes drift (équivalent des repositories Doctrine), et stockage sécurisé de la session
 ├── database/                 # base drift : déclaration, migrations du schéma local
 │   └── converter/            # types de colonne (équivalent de src/Doctrine/Type/) : HlcConverter
-├── api/                      # transport : client HTTP, abonnement Mercure
+├── api/                      # transport : client HTTP, abonnement Mercure ; appels rangés par domaine (api/user/)
 └── ui/<domaine>/             # écrans et widgets (rôle des contrôleurs) ; plus core/ (thème, écrans transversaux), help/ et onboarding/
 ```
 
 - Pas de bus côté client : l’écran appelle directement le handler injecté, qui expose une seule méthode `call()`.
+- Un provider Riverpod vit dans son propre fichier, suffixé `_provider.dart` : à côté de l’implémentation qu’il construit (`repository/`, `api/`, `database/`), ou dans `ui/<domaine>/` pour un handler et pour un état que l’interface observe. `domain/` n’en contient aucun : il ne connaît pas les implémentations.
 - Nommage des commandes, handlers et exceptions identique à `server.md` §3 (`CheckItemCommand`, `CheckItemCommandHandler`, `UnknownSyncFieldException`) ; noms de fichiers en `snake_case`.
 - Exceptions, comme `server.md` §10 : toute erreur métier levée par le domaine est une exception **du domaine**, jamais `FormatException`, `ArgumentError` ou `StateError` génériques. Elle vit dans `domain/<domaine>/exception/`, implémente `Exception` et n’a **que des constructeurs nommés** (`InvalidHlcException.forCounter()`), sans constructeur par défaut : un `throw InvalidHlcException('…')` ne compile pas. Message en français, avec la valeur utile. Une `Error` (`StateError`…) reste réservée à un bug de programmation ou à un cas impossible, qu’on ne rattrape jamais.
 - Les dossiers `util/`, `factory/` et `value_object/` n’importent **ni Flutter ni drift** : ils ne manipulent que des valeurs. Le reste de `sync/` ne dépend de drift et du réseau qu’à travers des interfaces, pour être testé avec des implémentations factices.
@@ -127,6 +128,8 @@ lib/
 - Aucune ressource chargée hors de l’instance : moteur de rendu servi localement (`flutter build web --no-web-resources-cdn`), polices embarquées en assets. Vérifier l’onglet réseau du navigateur après chaque changement de dépendance ou de configuration de build.
 - Budget : moins de 5 Mo compressés au premier chargement, mesuré à chaque version (voir le cahier des charges pour la conduite à tenir en cas de dépassement).
 - Fichiers de l’application nommés avec une empreinte de leur contenu ; la page d’entrée et le service worker ne sont jamais mis en cache. Une nouvelle version s’active au lancement suivant, jamais pendant une saisie.
+- Le jeton de session ne va que dans le stockage sécurisé (`SecureSessionRepository`), jamais dans la base locale ni dans un message d’erreur.
+- Android ne sauvegarde ni ne transfère les données de l’application (`allowBackup`, `data_extraction_rules.xml`) : restaurée ailleurs, la base donnerait à deux appareils le même identifiant.
 - Android : `minSdk` 29 (Android 10). Les clés de signature de l’APK ne sont jamais commitées.
 
 ## 9. Tests
