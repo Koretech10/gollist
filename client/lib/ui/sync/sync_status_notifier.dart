@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gollist/domain/sync/enum/sync_status.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/repository/sync/operation_queue_repository_provider.dart';
-import 'package:gollist/ui/sync/operation_queue_scheduler.dart';
+import 'package:gollist/ui/sync/sync_scheduler.dart';
 import 'package:gollist/ui/sync/operation_queue_sender_provider.dart';
+import 'package:gollist/ui/sync/operation_receiver_provider.dart';
 import 'package:gollist/ui/user/session_provider.dart';
 
 /// Fait tourner la synchronisation tant qu’une session est ouverte. Une
@@ -21,25 +22,30 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       return SyncStatus.active;
     }
 
-    final OperationQueueScheduler operationQueueScheduler =
-        OperationQueueScheduler(
-          session: session,
-          operationQueueRepository: ref.watch(operationQueueRepositoryProvider),
-          operationQueueSender: ref.watch(operationQueueSenderProvider),
-          onSessionRefused: _handleSessionRefusal,
-        );
+    final SyncScheduler syncScheduler = SyncScheduler(
+      session: session,
+      operationQueueRepository: ref.watch(operationQueueRepositoryProvider),
+      operationQueueSender: ref.watch(operationQueueSenderProvider),
+      operationReceiver: ref.watch(operationReceiverProvider),
+      onSessionRefused: _handleSessionRefusal,
+      onApplicationOutdated: _handleOutdatedApplication,
+    );
     final AppLifecycleListener appLifecycleListener = AppLifecycleListener(
-      onResume: operationQueueScheduler.resume,
-      onPause: operationQueueScheduler.pause,
+      onResume: syncScheduler.resume,
+      onPause: syncScheduler.pause,
     );
     ref.onDispose(appLifecycleListener.dispose);
-    ref.onDispose(operationQueueScheduler.stop);
-    operationQueueScheduler.start();
+    ref.onDispose(syncScheduler.stop);
+    syncScheduler.start();
 
     return SyncStatus.active;
   }
 
   void _handleSessionRefusal() {
     state = SyncStatus.sessionRefused;
+  }
+
+  void _handleOutdatedApplication() {
+    state = SyncStatus.applicationOutdated;
   }
 }

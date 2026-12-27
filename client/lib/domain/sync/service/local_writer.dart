@@ -2,13 +2,13 @@ import 'package:gollist/domain/core/repository/transaction_runner.dart';
 import 'package:gollist/domain/core/util/clock.dart';
 import 'package:gollist/domain/core/util/ulid.dart';
 import 'package:gollist/domain/sync/enum/operation_kind.dart';
-import 'package:gollist/domain/sync/exception/unknown_sync_entity_type_exception.dart';
 import 'package:gollist/domain/sync/exception/unwritable_entity_exception.dart';
 import 'package:gollist/domain/sync/factory/hlc_factory.dart';
 import 'package:gollist/domain/sync/repository/device_id_repository.dart';
 import 'package:gollist/domain/sync/repository/last_hlc_repository.dart';
 import 'package:gollist/domain/sync/repository/operation_queue_repository.dart';
 import 'package:gollist/domain/sync/repository/synced_entity_repository.dart';
+import 'package:gollist/domain/sync/service/synced_entity_repository_locator.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 import 'package:gollist/domain/sync/value_object/operation.dart';
 import 'package:gollist/domain/sync/value_object/synced_entity_state.dart';
@@ -22,7 +22,7 @@ import 'package:gollist/domain/sync/value_object/synced_entity_state.dart';
 class LocalWriter {
   LocalWriter({
     required this._transactionRunner,
-    required this._entityRepositories,
+    required this._entityRepositoryLocator,
     required this._operationQueueRepository,
     required this._deviceIdRepository,
     required this._lastHlcRepository,
@@ -31,7 +31,7 @@ class LocalWriter {
   });
 
   final TransactionRunner _transactionRunner;
-  final List<SyncedEntityRepository> _entityRepositories;
+  final SyncedEntityRepositoryLocator _entityRepositoryLocator;
   final OperationQueueRepository _operationQueueRepository;
   final DeviceIdRepository _deviceIdRepository;
   final LastHlcRepository _lastHlcRepository;
@@ -48,7 +48,8 @@ class LocalWriter {
     required Map<String, Object?> createdValue,
     required String authorId,
   }) async {
-    final SyncedEntityRepository entityRepository = _getRepository(entityType);
+    final SyncedEntityRepository entityRepository = _entityRepositoryLocator
+        .getRepository(entityType);
 
     await _transactionRunner.run(() async {
       final SyncedEntityState? currentState = await entityRepository.findState(
@@ -86,7 +87,8 @@ class LocalWriter {
     required Object fieldValue,
     required String authorId,
   }) async {
-    final SyncedEntityRepository entityRepository = _getRepository(entityType);
+    final SyncedEntityRepository entityRepository = _entityRepositoryLocator
+        .getRepository(entityType);
 
     await _transactionRunner.run(() async {
       final SyncedEntityState currentState = await _getWritableState(
@@ -118,7 +120,8 @@ class LocalWriter {
     required String entityId,
     required String authorId,
   }) async {
-    final SyncedEntityRepository entityRepository = _getRepository(entityType);
+    final SyncedEntityRepository entityRepository = _entityRepositoryLocator
+        .getRepository(entityType);
 
     await _transactionRunner.run(() async {
       final SyncedEntityState currentState = await _getWritableState(
@@ -136,16 +139,6 @@ class LocalWriter {
       await entityRepository.delete(operation);
       await _operationQueueRepository.add(operation);
     });
-  }
-
-  SyncedEntityRepository _getRepository(String entityType) {
-    for (final SyncedEntityRepository entityRepository in _entityRepositories) {
-      if (entityRepository.getEntityType() == entityType) {
-        return entityRepository;
-      }
-    }
-
-    throw UnknownSyncEntityTypeException.forEntityType(entityType);
   }
 
   Future<SyncedEntityState> _getWritableState(

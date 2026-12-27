@@ -120,7 +120,7 @@ lib/
 - Libellés en français, en dur dans les widgets, avec la typographie de `commun.md` §1.4.
 - Zones tactiles d’au moins 48 dp, utilisable à une main, thèmes clair et sombre.
 - Aucune attente réseau dans le chemin d’une action ; aucun indicateur de chargement pour une action locale.
-- Une session refusée par le serveur (401) n’interrompt jamais l’utilisateur : un bandeau propose de se reconnecter (`CLAUDE.md` §7).
+- Une session refusée par le serveur (401) n’interrompt jamais l’utilisateur : un bandeau propose de se reconnecter (`CLAUDE.md` §7). De même pour une application trop ancienne (426) : un bandeau demande de la mettre à jour.
 - Un bandeau qui concerne toute l’application, comme celui d’une session refusée, s’affiche en bas sur un écran étroit (`SnackBar`), en haut sur un écran large (`MaterialBanner`). Celui de la fusion d’articles (F15) reste sous sa ligne.
 - Aucune bulle d’aide ne s’ouvre sans action de l’utilisateur.
 - Widgets courts : extraire un widget dès qu’un `build` devient difficile à relire.

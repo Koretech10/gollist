@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gollist/domain/user/command/log_in_command.dart';
 import 'package:gollist/domain/user/exception/invalid_instance_address_exception.dart';
 import 'package:gollist/domain/user/exception/log_in_failed_exception.dart';
+import 'package:gollist/domain/user/exception/unsent_operations_exception.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/ui/user/log_in_command_handler_provider.dart';
 import 'package:gollist/ui/user/log_in_form.dart';
 import 'package:gollist/ui/user/session_provider.dart';
+import 'package:gollist/ui/user/unsent_operations_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 class LogInFormState extends ConsumerState<LogInForm> {
@@ -103,7 +105,7 @@ class LogInFormState extends ConsumerState<LogInForm> {
     return null;
   }
 
-  Future<void> _logIn() async {
+  Future<void> _logIn({bool discardsUnsentOperations = false}) async {
     // La touche « Terminé » du clavier passe ici même pendant une connexion.
     if (_isLoggingIn || _formKey.currentState?.validate() != true) {
       return;
@@ -115,6 +117,7 @@ class LogInFormState extends ConsumerState<LogInForm> {
     });
 
     String? errorMessage;
+    int unsentActionCount = 0;
     try {
       await ref
           .read(logInCommandHandlerProvider)
@@ -123,10 +126,13 @@ class LogInFormState extends ConsumerState<LogInForm> {
               instanceAddress: _instanceAddressController.text,
               username: _usernameController.text,
               password: _passwordController.text,
+              discardsUnsentOperations: discardsUnsentOperations,
             ),
           );
     } on InvalidInstanceAddressException catch (exception) {
       errorMessage = exception.message;
+    } on UnsentOperationsException catch (exception) {
+      unsentActionCount = exception.actionCount;
     } on LogInFailedException catch (exception) {
       errorMessage = exception.message;
     } on PlatformException {
@@ -134,6 +140,13 @@ class LogInFormState extends ConsumerState<LogInForm> {
     }
 
     if (!mounted) {
+      return;
+    }
+    if (unsentActionCount > 0) {
+      setState(() {
+        _isLoggingIn = false;
+      });
+      await _confirmInstanceChange(unsentActionCount);
       return;
     }
     if (errorMessage == null) {
@@ -150,5 +163,16 @@ class LogInFormState extends ConsumerState<LogInForm> {
       _isLoggingIn = false;
       _errorMessage = errorMessage;
     });
+  }
+
+  Future<void> _confirmInstanceChange(int unsentActionCount) async {
+    final bool? isConfirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext _) =>
+          UnsentOperationsDialog(actionCount: unsentActionCount),
+    );
+    if (isConfirmed == true && mounted) {
+      await _logIn(discardsUnsentOperations: true);
+    }
   }
 }

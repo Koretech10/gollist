@@ -3,22 +3,33 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gollist/api/http_client_provider.dart';
+import 'package:gollist/domain/sync/enum/operation_kind.dart';
+import 'package:gollist/domain/sync/value_object/hlc.dart';
+import 'package:gollist/domain/sync/value_object/operation.dart';
 import 'package:gollist/gollist_app.dart';
+import 'package:gollist/repository/sync/local_instance_repository_provider.dart';
 import 'package:gollist/repository/sync/operation_queue_repository_provider.dart';
 import 'package:gollist/repository/user/session_repository_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:gollist/ui/sync/operation_receiver_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fake_operation_receiver.dart';
+import '../../helpers/in_memory_local_instance_repository.dart';
 import '../../helpers/in_memory_operation_queue_repository.dart';
 import '../../helpers/in_memory_session_repository.dart';
 
 void main() {
   late InMemorySessionRepository sessionRepository;
+  late InMemoryLocalInstanceRepository localInstanceRepository;
+  late InMemoryOperationQueueRepository operationQueueRepository;
   late int requestCount;
 
   setUp(() {
     sessionRepository = InMemorySessionRepository();
+    localInstanceRepository = InMemoryLocalInstanceRepository();
+    operationQueueRepository = InMemoryOperationQueueRepository();
     requestCount = 0;
   });
 
@@ -26,8 +37,12 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          operationReceiverProvider.overrideWithValue(FakeOperationReceiver()),
           operationQueueRepositoryProvider.overrideWithValue(
-            InMemoryOperationQueueRepository(),
+            operationQueueRepository,
+          ),
+          localInstanceRepositoryProvider.overrideWithValue(
+            localInstanceRepository,
           ),
           sessionRepositoryProvider.overrideWithValue(sessionRepository),
           httpClientProvider.overrideWithValue(
@@ -59,6 +74,106 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Se connecter'));
     await tester.pumpAndSettle();
   }
+
+  http.Response acceptLogIn() {
+    return http.Response(
+      jsonEncode(<String, Object>{
+        'token': 'jeton',
+        'user': <String, String>{'id': '01JFZ', 'name': 'Marie'},
+      }),
+      200,
+    );
+  }
+
+  /// Une modification d’un autre compte, que rien n’enverra pendant le test.
+  Future<void> queueUnsentOperation() async {
+    const String authorId = '01JFZ9A0000000000000000001';
+    await operationQueueRepository.add(
+      Operation(
+        id: '01JFZ9E0000000000000000001',
+        actionId: '01JFZ9F0000000000000000001',
+        authorId: authorId,
+        kind: OperationKind.delete,
+        entityType: 'Item',
+        entityId: '01JFZ9B0000000000000000001',
+        field: null,
+        value: null,
+        previousHlc: null,
+        hlc: Hlc.fromString('1734567890123-0000-$authorId'),
+      ),
+    );
+  }
+
+  testWidgets('garde les données en se reconnectant à la même instance', (
+    WidgetTester tester,
+  ) async {
+    localInstanceRepository.instanceUrl = Uri.parse(
+      'https://gollist.exemple.fr',
+    );
+    await queueUnsentOperation();
+    await pumpApp(tester, acceptLogIn());
+
+    await submitForm(tester, 'Gollist.exemple.fr/listes');
+
+    expect(localInstanceRepository.eraseCount, 0);
+    expect(sessionRepository.storedSession?.token, 'jeton');
+  });
+
+  testWidgets('efface les données en changeant d’instance, sans rien demander '
+      'si tout est envoyé', (WidgetTester tester) async {
+    localInstanceRepository.instanceUrl = Uri.parse('https://ancienne.fr');
+    await pumpApp(tester, acceptLogIn());
+
+    await submitForm(tester, 'gollist.exemple.fr');
+
+    expect(localInstanceRepository.eraseCount, 1);
+    expect(
+      localInstanceRepository.instanceUrl,
+      Uri.parse('https://gollist.exemple.fr'),
+    );
+    expect(find.text('Vos listes de courses'), findsOneWidget);
+  });
+
+  testWidgets('n’efface rien si la nouvelle instance refuse la connexion', (
+    WidgetTester tester,
+  ) async {
+    localInstanceRepository.instanceUrl = Uri.parse('https://ancienne.fr');
+    await pumpApp(
+      tester,
+      http.Response('{"detail":"Mot de passe incorrect."}', 401),
+    );
+
+    await submitForm(tester, 'gollist.exemple.fr');
+
+    expect(localInstanceRepository.eraseCount, 0);
+    expect(find.text('Mot de passe incorrect.'), findsOneWidget);
+  });
+
+  testWidgets('demande avant de perdre des modifications jamais envoyées', (
+    WidgetTester tester,
+  ) async {
+    localInstanceRepository.instanceUrl = Uri.parse('https://ancienne.fr');
+    await queueUnsentOperation();
+    await pumpApp(tester, acceptLogIn());
+
+    await submitForm(tester, 'gollist.exemple.fr');
+    expect(
+      find.textContaining('1 modification n’a pas encore été envoyée'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    expect(requestCount, 0);
+    expect(localInstanceRepository.eraseCount, 0);
+    expect(sessionRepository.storedSession, isNull);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Se connecter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Effacer et se connecter'));
+    await tester.pumpAndSettle();
+    expect(localInstanceRepository.eraseCount, 1);
+    expect(find.text('Vos listes de courses'), findsOneWidget);
+  });
 
   testWidgets('ouvre la session et affiche l’accueil', (
     WidgetTester tester,

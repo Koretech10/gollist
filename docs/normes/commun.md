@@ -85,6 +85,7 @@ Le relecteur est développeur PHP. Le code, surtout côté Dart, doit se compren
 - **Atomicité côté client** : l’écriture dans la base locale et l’ajout de l’opération à la file se font dans **la même transaction**. La file d’opérations ne doit jamais être perdue, y compris lors d’une migration de schéma local.
 - **Suppression** : toujours par pierre tombale (`deletedAt` et `deletedHlc`) sur les entités synchronisées. Seule la purge à 90 jours supprime physiquement.
 - **Format du protocole** : les valeurs échangées reprennent les noms du cahier des charges (`kind: "update"`, `entityType: "Item"`, `field: "isChecked"`). Les valeurs sérialisées sont déclarées explicitement des deux côtés, jamais déduites d’un nom de classe ou d’enum.
+- **Version du protocole** : `ProtocolVersion`, en PHP et en Dart, porte le même numéro. Il augmente des deux côtés, dans le même commit, à chaque changement qu’une application plus ancienne ne saurait pas lire ou écrire : type d’entité ou champ synchronisé ajouté, format modifié. Un serveur plus récent que l’application refuse de synchroniser avec elle (`CLAUDE.md` §7).
 - **Règles de résolution dupliquées** (Dart pour l’affichage, PHP qui fait foi) : elles ne divergent jamais. Toute modification passe d’abord par `shared/scenarios/sync/`, puis par les deux implémentations, dans le même commit. La détection des écrasements n’existe qu’en PHP (`CLAUDE.md` §7).
 
 ---

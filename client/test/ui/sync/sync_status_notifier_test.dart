@@ -3,18 +3,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gollist/api/http_client_provider.dart';
 import 'package:gollist/api/sync/operation_transport_provider.dart';
 import 'package:gollist/domain/sync/enum/operation_kind.dart';
+import 'package:gollist/domain/sync/exception/catch_up_failed_exception.dart';
+import 'package:gollist/domain/sync/exception/full_resync_required_exception.dart';
+import 'package:gollist/domain/sync/exception/outdated_application_exception.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 import 'package:gollist/domain/sync/value_object/operation.dart';
+import 'package:gollist/domain/user/exception/session_refused_exception.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/gollist_app.dart';
+import 'package:gollist/repository/sync/local_instance_repository_provider.dart';
 import 'package:gollist/repository/sync/operation_queue_repository_provider.dart';
 import 'package:gollist/repository/user/session_repository_provider.dart';
-import 'package:gollist/ui/sync/operation_queue_scheduler.dart';
+import 'package:gollist/ui/sync/sync_scheduler.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:gollist/ui/sync/operation_receiver_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_operation_server.dart';
+import '../../helpers/fake_operation_receiver.dart';
+import '../../helpers/in_memory_local_instance_repository.dart';
 import '../../helpers/in_memory_operation_queue_repository.dart';
 import '../../helpers/in_memory_session_repository.dart';
 
@@ -28,11 +36,13 @@ void main() {
   );
 
   late FakeOperationServer server;
+  late FakeOperationReceiver receiver;
   late InMemoryOperationQueueRepository queue;
   late InMemorySessionRepository sessionRepository;
 
   setUp(() {
     server = FakeOperationServer();
+    receiver = FakeOperationReceiver();
     queue = InMemoryOperationQueueRepository();
     sessionRepository = InMemorySessionRepository(openSession);
   });
@@ -59,6 +69,10 @@ void main() {
       ProviderScope(
         overrides: [
           sessionRepositoryProvider.overrideWithValue(sessionRepository),
+          localInstanceRepositoryProvider.overrideWithValue(
+            InMemoryLocalInstanceRepository(openSession.instanceUrl),
+          ),
+          operationReceiverProvider.overrideWithValue(receiver),
           operationQueueRepositoryProvider.overrideWithValue(queue),
           operationTransportProvider.overrideWithValue(server),
           // La connexion seule passe par lui.
@@ -127,15 +141,15 @@ void main() {
     server.isReachable = false;
     await queueOperation(1);
     await pumpApp(tester);
-    await tester.pump(OperationQueueScheduler.retryDelay);
+    await tester.pump(SyncScheduler.retryDelay);
     expect(server.pushCount, 2);
 
     server.isReachable = true;
-    await tester.pump(OperationQueueScheduler.retryDelay);
+    await tester.pump(SyncScheduler.retryDelay);
 
     expect(server.recordedOperations, hasLength(1));
     // La file est vide : plus aucune tentative.
-    await tester.pump(OperationQueueScheduler.retryDelay * 2);
+    await tester.pump(SyncScheduler.retryDelay * 2);
     expect(server.pushCount, 3);
   });
 
@@ -147,13 +161,129 @@ void main() {
     await pumpApp(tester);
 
     sendToBackground(tester);
-    await tester.pump(OperationQueueScheduler.retryDelay * 4);
+    await tester.pump(SyncScheduler.retryDelay * 4);
     expect(server.pushCount, 1);
 
     server.isReachable = true;
     bringToForeground(tester);
     await tester.pump();
     expect(server.recordedOperations, hasLength(1));
+  });
+
+  testWidgets('reçoit les opérations des autres à l’ouverture, au retour au '
+      'premier plan et après un envoi', (WidgetTester tester) async {
+    await pumpApp(tester);
+    expect(receiver.catchUpCount, 1);
+
+    sendToBackground(tester);
+    bringToForeground(tester);
+    await tester.pump();
+    expect(receiver.catchUpCount, 2);
+
+    await queueOperation(1);
+    await tester.pump();
+    expect(receiver.catchUpCount, 3);
+    expect(server.recordedOperations, hasLength(1));
+  });
+
+  testWidgets('reçoit même quand l’envoi échoue', (WidgetTester tester) async {
+    server.isReachable = false;
+    await queueOperation(1);
+
+    await pumpApp(tester);
+
+    expect(server.pushCount, 1);
+    expect(receiver.catchUpCount, 1);
+    sendToBackground(tester);
+  });
+
+  testWidgets('réessaie un rattrapage qui a échoué', (
+    WidgetTester tester,
+  ) async {
+    receiver.failure = CatchUpFailedException.forStatusCode(502);
+    await pumpApp(tester);
+    await tester.pump(SyncScheduler.retryDelay);
+    expect(receiver.catchUpCount, 2);
+
+    receiver.failure = null;
+    await tester.pump(SyncScheduler.retryDelay);
+    await tester.pump(SyncScheduler.retryDelay * 2);
+    expect(receiver.catchUpCount, 3);
+  });
+
+  testWidgets('ne redemande pas en boucle un journal trop court, et envoie '
+      'toujours', (WidgetTester tester) async {
+    receiver.failure = FullResyncRequiredException.forLastKnownSequence(7);
+    await queueOperation(1);
+
+    await pumpApp(tester);
+    final int catchUpCountAtOpening = receiver.catchUpCount;
+    await tester.pump(SyncScheduler.retryDelay * 2);
+
+    expect(receiver.catchUpCount, catchUpCountAtOpening);
+    expect(server.recordedOperations, hasLength(1));
+  });
+
+  testWidgets('une application trop ancienne ne synchronise plus rien, et le '
+      'dit', (WidgetTester tester) async {
+    server.acceptsProtocolVersion = false;
+    await queueOperation(1);
+    await pumpApp(tester);
+
+    expect(
+      find.textContaining('Veuillez mettre à jour l’application'),
+      findsOneWidget,
+    );
+    expect(find.text('Vos listes de courses'), findsOneWidget);
+
+    // Ni nouvelle opération, ni retour au premier plan, ni délai n’y change
+    // rien : la file attend la mise à jour.
+    await queueOperation(2);
+    sendToBackground(tester);
+    bringToForeground(tester);
+    await tester.pump(SyncScheduler.retryDelay * 2);
+    expect(server.pushCount, 1);
+    expect(receiver.catchUpCount, 0);
+    expect(queue.queuedOperations, hasLength(2));
+
+    await tester.tap(find.text('Masquer'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Veuillez mettre à jour l’application'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('un contenu inconnu reçu du serveur arrête aussi l’envoi', (
+    WidgetTester tester,
+  ) async {
+    receiver.failure = OutdatedApplicationException.forUnknownContent(
+      'ListTemplate',
+    );
+    await pumpApp(tester);
+
+    await queueOperation(1);
+    await tester.pump();
+
+    expect(server.pushCount, 0);
+    expect(
+      find.textContaining('Veuillez mettre à jour l’application'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('un rattrapage refusé affiche aussi le bandeau', (
+    WidgetTester tester,
+  ) async {
+    receiver.failure = SessionRefusedException.forInstance(
+      openSession.instanceUrl,
+    );
+
+    await pumpApp(tester);
+
+    expect(find.textContaining('Veuillez vous reconnecter'), findsOneWidget);
+    await tester.pump(SyncScheduler.retryDelay * 2);
+    expect(receiver.catchUpCount, 1);
   });
 
   testWidgets('place le bandeau en bas sur mobile et en haut sur desktop, '
@@ -224,7 +354,7 @@ void main() {
     expect(find.text('Vos listes de courses'), findsOneWidget);
     expect(find.textContaining('Veuillez vous reconnecter'), findsOneWidget);
     // Aucune nouvelle tentative avec ce jeton.
-    await tester.pump(OperationQueueScheduler.retryDelay * 2);
+    await tester.pump(SyncScheduler.retryDelay * 2);
     expect(server.pushCount, 1);
 
     server.acceptsSession = true;
