@@ -7,12 +7,17 @@ import 'package:gollist/domain/sync/exception/push_failed_exception.dart';
 import 'package:gollist/domain/sync/repository/operation_queue_repository.dart';
 import 'package:gollist/domain/sync/service/operation_queue_sender.dart';
 import 'package:gollist/domain/sync/service/operation_receiver.dart';
+import 'package:gollist/domain/sync/service/operation_subscriber.dart';
+import 'package:gollist/domain/sync/value_object/recorded_operation.dart';
 import 'package:gollist/domain/user/exception/session_refused_exception.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
+import 'package:gollist/ui/sync/operation_subscription_keeper.dart';
 
 /// Décide quand synchroniser une session : à l’ouverture, dès qu’une
-/// opération attend dans la file, au retour au premier plan, puis à
-/// intervalle fixe tant que l’instance ne répond pas.
+/// opération attend dans la file, au retour au premier plan, à chaque
+/// abonnement au temps réel, puis à intervalle fixe tant que l’instance ne
+/// répond pas. Entre-temps, les opérations des autres arrivent par
+/// l’abonnement.
 ///
 /// Le retour du réseau n’est pas détecté mais constaté : une tentative
 /// réussit. Un réseau actif ne dit de toute façon pas si l’instance répond.
@@ -22,9 +27,19 @@ class SyncScheduler {
     required this._operationQueueRepository,
     required this._operationQueueSender,
     required this._operationReceiver,
+    required OperationSubscriber operationSubscriber,
     required this._onSessionRefused,
     required this._onApplicationOutdated,
-  });
+  }) {
+    _subscriptionKeeper = OperationSubscriptionKeeper(
+      session: _session,
+      operationSubscriber: operationSubscriber,
+      onSubscribed: () => unawaited(_synchronize()),
+      onPublished: _receivePublished,
+      onSessionRefused: () => _stopFor(_onSessionRefused),
+      onApplicationOutdated: () => _stopFor(_onApplicationOutdated),
+    );
+  }
 
   static const Duration retryDelay = Duration(seconds: 15);
 
@@ -35,10 +50,17 @@ class SyncScheduler {
   final void Function() _onSessionRefused;
   final void Function() _onApplicationOutdated;
 
+  // late : ses fonctions de rappel sont des méthodes de cet objet.
+  late final OperationSubscriptionKeeper _subscriptionKeeper;
+
+  /// Lots publiés, pas encore appliqués, dans l’ordre d’arrivée.
+  final List<List<RecordedOperation>> _publishedBatches =
+      <List<RecordedOperation>>[];
+
   StreamSubscription<int>? _operationCountSubscription;
   Timer? _retryTimer;
-  bool _isSynchronizing = false;
-  bool _isSynchronizationRequested = false;
+  bool _isWorking = false;
+  bool _isExchangeRequested = false;
   bool _isInBackground = false;
   bool _isStopped = false;
 
@@ -54,55 +76,81 @@ class SyncScheduler {
             unawaited(_synchronize());
           }
         });
+    _subscriptionKeeper.open();
   }
 
   /// Au premier plan, la synchronisation est relancée tout de suite.
   void resume() {
+    if (_isStopped) {
+      return;
+    }
     _isInBackground = false;
     unawaited(_synchronize());
+    _subscriptionKeeper.open();
   }
 
-  /// En arrière-plan, aucune tentative périodique : elle userait la batterie.
+  /// En arrière-plan, ni tentative périodique, ni connexion ouverte : elles
+  /// useraient la batterie.
   void pause() {
     _isInBackground = true;
     _retryTimer?.cancel();
+    _subscriptionKeeper.close();
   }
 
   void stop() {
     _isStopped = true;
     _retryTimer?.cancel();
+    _subscriptionKeeper.close();
     unawaited(_operationCountSubscription?.cancel());
   }
 
   Future<void> _synchronize() async {
-    if (_isStopped) {
-      return;
-    }
-    // Une opération ajoutée pendant une synchronisation peut arriver après
-    // sa dernière lecture de la file : une autre suit.
-    if (_isSynchronizing) {
-      _isSynchronizationRequested = true;
+    _isExchangeRequested = true;
+    await _work();
+  }
+
+  void _receivePublished(List<RecordedOperation> publishedBatch) {
+    _publishedBatches.add(publishedBatch);
+    unawaited(_work());
+  }
+
+  /// Traite tout ce qui est demandé, une chose à la fois : deux réceptions
+  /// simultanées se fausseraient. Ce qui arrive entre-temps attend son tour,
+  /// comme une opération ajoutée après la dernière lecture de la file.
+  Future<void> _work() async {
+    if (_isWorking) {
       return;
     }
 
-    _isSynchronizing = true;
-    _retryTimer?.cancel();
+    _isWorking = true;
     try {
-      bool hasSucceeded;
-      do {
-        _isSynchronizationRequested = false;
-        hasSucceeded = await _exchangeOperations();
-      } while (hasSucceeded && _isSynchronizationRequested && !_isStopped);
-
-      if (!hasSucceeded) {
-        _scheduleRetry();
+      while (!_isStopped) {
+        if (_isExchangeRequested) {
+          _isExchangeRequested = false;
+          _retryTimer?.cancel();
+          if (!await _exchangeOperations()) {
+            // La prochaine tentative vaut pour les demandes reçues depuis.
+            _isExchangeRequested = false;
+            _scheduleRetry();
+          }
+        } else if (_publishedBatches.isNotEmpty) {
+          // Après l’échange : il a souvent déjà rapporté ces opérations.
+          final bool hasReceivedAll = await _operationReceiver.receivePublished(
+            _publishedBatches.removeAt(0),
+          );
+          if (!hasReceivedAll) {
+            _isExchangeRequested = true;
+          }
+        } else {
+          return;
+        }
       }
     } on SessionRefusedException {
       _stopFor(_onSessionRefused);
     } on OutdatedApplicationException {
       _stopFor(_onApplicationOutdated);
     } finally {
-      _isSynchronizing = false;
+      _isWorking = false;
     }
   }
 

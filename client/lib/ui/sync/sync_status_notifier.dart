@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gollist/api/sync/operation_subscriber_provider.dart';
 import 'package:gollist/domain/sync/enum/sync_status.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/repository/sync/operation_queue_repository_provider.dart';
@@ -27,6 +28,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       operationQueueRepository: ref.watch(operationQueueRepositoryProvider),
       operationQueueSender: ref.watch(operationQueueSenderProvider),
       operationReceiver: ref.watch(operationReceiverProvider),
+      operationSubscriber: ref.watch(operationSubscriberProvider),
       onSessionRefused: _handleSessionRefusal,
       onApplicationOutdated: _handleOutdatedApplication,
     );
