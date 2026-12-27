@@ -1,12 +1,45 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/gollist_app.dart';
+import 'package:gollist/repository/user/session_repository_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'helpers/in_memory_session_repository.dart';
+
 void main() {
-  testWidgets('affiche l’écran d’accueil intitulé Gollist', (
+  final Session openSession = Session(
+    instanceUrl: Uri.parse('https://gollist.exemple.fr'),
+    token: 'jeton',
+    userId: '01JFZ0000000000000000MAR1E',
+    userName: 'Marie',
+  );
+
+  Widget createApp(Session? storedSession) {
+    return ProviderScope(
+      overrides: [
+        sessionRepositoryProvider.overrideWithValue(
+          InMemorySessionRepository(storedSession),
+        ),
+      ],
+      child: const GollistApp(),
+    );
+  }
+
+  testWidgets('affiche la connexion sans session ouverte', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const GollistApp());
+    await tester.pumpWidget(createApp(null));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(AppBar, 'Connexion'), findsOneWidget);
+  });
+
+  testWidgets('affiche l’écran d’accueil quand une session est ouverte', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(createApp(openSession));
+    await tester.pumpAndSettle();
 
     expect(find.widgetWithText(AppBar, 'Gollist'), findsOneWidget);
     expect(find.text('Vos listes de courses'), findsOneWidget);
@@ -22,7 +55,7 @@ void main() {
 
     for (final Brightness deviceBrightness in deviceBrightnesses) {
       tester.platformDispatcher.platformBrightnessTestValue = deviceBrightness;
-      await tester.pumpWidget(const GollistApp());
+      await tester.pumpWidget(createApp(openSession));
       await tester.pumpAndSettle();
 
       final BuildContext homeContext = tester.element(
