@@ -2716,12 +2716,24 @@ class $DeviceStateTableTable extends DeviceStateTable
     requiredDuringInsert: false,
     defaultValue: const Constant<int>(0),
   );
+  static const VerificationMeta _instanceUrlMeta = const VerificationMeta(
+    'instanceUrl',
+  );
+  @override
+  late final GeneratedColumn<String> instanceUrl = GeneratedColumn<String>(
+    'instance_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     deviceId,
     lastHlc,
     lastServerSequence,
+    instanceUrl,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2755,6 +2767,15 @@ class $DeviceStateTableTable extends DeviceStateTable
         ),
       );
     }
+    if (data.containsKey('instance_url')) {
+      context.handle(
+        _instanceUrlMeta,
+        instanceUrl.isAcceptableOrUnknown(
+          data['instance_url']!,
+          _instanceUrlMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2782,6 +2803,10 @@ class $DeviceStateTableTable extends DeviceStateTable
         DriftSqlType.int,
         data['${effectivePrefix}last_server_sequence'],
       )!,
+      instanceUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}instance_url'],
+      ),
     );
   }
 
@@ -2809,11 +2834,17 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
   /// Numéro de séquence de la dernière opération du serveur appliquée à la
   /// base locale, 0 s’il n’y en a aucune.
   final int lastServerSequence;
+
+  /// Instance d’où viennent les données de la base, vide avant la première
+  /// connexion. La session ne suffit pas à le savoir : elle peut être perdue
+  /// sans que la base le soit.
+  final String? instanceUrl;
   const DeviceState({
     required this.id,
     required this.deviceId,
     this.lastHlc,
     required this.lastServerSequence,
+    this.instanceUrl,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2826,6 +2857,9 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
       );
     }
     map['last_server_sequence'] = Variable<int>(lastServerSequence);
+    if (!nullToAbsent || instanceUrl != null) {
+      map['instance_url'] = Variable<String>(instanceUrl);
+    }
     return map;
   }
 
@@ -2837,6 +2871,9 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
           ? const Value.absent()
           : Value(lastHlc),
       lastServerSequence: Value(lastServerSequence),
+      instanceUrl: instanceUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(instanceUrl),
     );
   }
 
@@ -2850,6 +2887,7 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
       deviceId: serializer.fromJson<String>(json['deviceId']),
       lastHlc: serializer.fromJson<Hlc?>(json['lastHlc']),
       lastServerSequence: serializer.fromJson<int>(json['lastServerSequence']),
+      instanceUrl: serializer.fromJson<String?>(json['instanceUrl']),
     );
   }
   @override
@@ -2860,6 +2898,7 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
       'deviceId': serializer.toJson<String>(deviceId),
       'lastHlc': serializer.toJson<Hlc?>(lastHlc),
       'lastServerSequence': serializer.toJson<int>(lastServerSequence),
+      'instanceUrl': serializer.toJson<String?>(instanceUrl),
     };
   }
 
@@ -2868,11 +2907,13 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
     String? deviceId,
     Value<Hlc?> lastHlc = const Value.absent(),
     int? lastServerSequence,
+    Value<String?> instanceUrl = const Value.absent(),
   }) => DeviceState(
     id: id ?? this.id,
     deviceId: deviceId ?? this.deviceId,
     lastHlc: lastHlc.present ? lastHlc.value : this.lastHlc,
     lastServerSequence: lastServerSequence ?? this.lastServerSequence,
+    instanceUrl: instanceUrl.present ? instanceUrl.value : this.instanceUrl,
   );
   DeviceState copyWithCompanion(DeviceStateTableCompanion data) {
     return DeviceState(
@@ -2882,6 +2923,9 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
       lastServerSequence: data.lastServerSequence.present
           ? data.lastServerSequence.value
           : this.lastServerSequence,
+      instanceUrl: data.instanceUrl.present
+          ? data.instanceUrl.value
+          : this.instanceUrl,
     );
   }
 
@@ -2891,13 +2935,15 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
           ..write('id: $id, ')
           ..write('deviceId: $deviceId, ')
           ..write('lastHlc: $lastHlc, ')
-          ..write('lastServerSequence: $lastServerSequence')
+          ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('instanceUrl: $instanceUrl')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, deviceId, lastHlc, lastServerSequence);
+  int get hashCode =>
+      Object.hash(id, deviceId, lastHlc, lastServerSequence, instanceUrl);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2905,7 +2951,8 @@ class DeviceState extends DataClass implements Insertable<DeviceState> {
           other.id == this.id &&
           other.deviceId == this.deviceId &&
           other.lastHlc == this.lastHlc &&
-          other.lastServerSequence == this.lastServerSequence);
+          other.lastServerSequence == this.lastServerSequence &&
+          other.instanceUrl == this.instanceUrl);
 }
 
 class DeviceStateTableCompanion extends UpdateCompanion<DeviceState> {
@@ -2913,23 +2960,27 @@ class DeviceStateTableCompanion extends UpdateCompanion<DeviceState> {
   final Value<String> deviceId;
   final Value<Hlc?> lastHlc;
   final Value<int> lastServerSequence;
+  final Value<String?> instanceUrl;
   const DeviceStateTableCompanion({
     this.id = const Value.absent(),
     this.deviceId = const Value.absent(),
     this.lastHlc = const Value.absent(),
     this.lastServerSequence = const Value.absent(),
+    this.instanceUrl = const Value.absent(),
   });
   DeviceStateTableCompanion.insert({
     this.id = const Value.absent(),
     required String deviceId,
     this.lastHlc = const Value.absent(),
     this.lastServerSequence = const Value.absent(),
+    this.instanceUrl = const Value.absent(),
   }) : deviceId = Value(deviceId);
   static Insertable<DeviceState> custom({
     Expression<int>? id,
     Expression<String>? deviceId,
     Expression<String>? lastHlc,
     Expression<int>? lastServerSequence,
+    Expression<String>? instanceUrl,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2937,6 +2988,7 @@ class DeviceStateTableCompanion extends UpdateCompanion<DeviceState> {
       if (lastHlc != null) 'last_hlc': lastHlc,
       if (lastServerSequence != null)
         'last_server_sequence': lastServerSequence,
+      if (instanceUrl != null) 'instance_url': instanceUrl,
     });
   }
 
@@ -2945,12 +2997,14 @@ class DeviceStateTableCompanion extends UpdateCompanion<DeviceState> {
     Value<String>? deviceId,
     Value<Hlc?>? lastHlc,
     Value<int>? lastServerSequence,
+    Value<String?>? instanceUrl,
   }) {
     return DeviceStateTableCompanion(
       id: id ?? this.id,
       deviceId: deviceId ?? this.deviceId,
       lastHlc: lastHlc ?? this.lastHlc,
       lastServerSequence: lastServerSequence ?? this.lastServerSequence,
+      instanceUrl: instanceUrl ?? this.instanceUrl,
     );
   }
 
@@ -2971,6 +3025,9 @@ class DeviceStateTableCompanion extends UpdateCompanion<DeviceState> {
     if (lastServerSequence.present) {
       map['last_server_sequence'] = Variable<int>(lastServerSequence.value);
     }
+    if (instanceUrl.present) {
+      map['instance_url'] = Variable<String>(instanceUrl.value);
+    }
     return map;
   }
 
@@ -2980,7 +3037,8 @@ class DeviceStateTableCompanion extends UpdateCompanion<DeviceState> {
           ..write('id: $id, ')
           ..write('deviceId: $deviceId, ')
           ..write('lastHlc: $lastHlc, ')
-          ..write('lastServerSequence: $lastServerSequence')
+          ..write('lastServerSequence: $lastServerSequence, ')
+          ..write('instanceUrl: $instanceUrl')
           ..write(')'))
         .toString();
   }

@@ -24,4 +24,9 @@ class FailingOperationQueueRepository implements OperationQueueRepository {
 
   @override
   Future<void> remove(Set<String> operationIds) async {}
+
+  @override
+  Future<int> countActions() async {
+    return 0;
+  }
 }

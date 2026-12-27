@@ -72,6 +72,17 @@ class DriftOperationQueueRepository implements OperationQueueRepository {
   }
 
   @override
+  Future<int> countActions() async {
+    final Expression<int> actionCount = _database.operationQueueTable.actionId
+        .count(distinct: true);
+    final TypedResult countRow = await (_database.selectOnly(
+      _database.operationQueueTable,
+    )..addColumns(<Expression<Object>>[actionCount])).getSingle();
+
+    return countRow.read(actionCount) ?? 0;
+  }
+
+  @override
   Future<void> remove(Set<String> operationIds) async {
     await (_database.delete(_database.operationQueueTable)..where(
           ($OperationQueueTableTable table) => table.id.isIn(operationIds),

@@ -15,6 +15,10 @@ abstract interface class OperationQueueRepository {
   /// chaque changement de la file.
   Stream<int> watchOperationCount(String authorId);
 
+  /// Nombre d’actions en attente, tous auteurs confondus. Une action de
+  /// l’utilisateur peut produire plusieurs opérations.
+  Future<int> countActions();
+
   /// À n’appeler que pour des opérations confirmées par le serveur.
   Future<void> remove(Set<String> operationIds);
 }

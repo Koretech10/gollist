@@ -24,6 +24,11 @@ class DeviceStateTable extends Table {
     const Constant<int>(0),
   )();
 
+  /// Instance d’où viennent les données de la base, vide avant la première
+  /// connexion. La session ne suffit pas à le savoir : elle peut être perdue
+  /// sans que la base le soit.
+  late final TextColumn instanceUrl = text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => <Column<Object>>{id};
 }

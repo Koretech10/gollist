@@ -37,7 +37,7 @@ class GollistDatabase extends _$GollistDatabase {
   // migration testée (docs/normes/client.md §5). drift_dev ne lit ce numéro
   // que s'il est écrit avec « => ».
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration {
@@ -56,6 +56,12 @@ class GollistDatabase extends _$GollistDatabase {
             schema.deviceState.lastServerSequence,
           );
           await migrator.createTable(schema.orphanTombstone);
+        },
+        from3To4: (Migrator migrator, Schema4 schema) async {
+          await migrator.addColumn(
+            schema.deviceState,
+            schema.deviceState.instanceUrl,
+          );
         },
       ),
     );

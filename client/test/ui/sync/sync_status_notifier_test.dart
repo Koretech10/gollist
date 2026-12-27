@@ -11,6 +11,7 @@ import 'package:gollist/domain/sync/value_object/operation.dart';
 import 'package:gollist/domain/user/exception/session_refused_exception.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/gollist_app.dart';
+import 'package:gollist/repository/sync/local_instance_repository_provider.dart';
 import 'package:gollist/repository/sync/operation_queue_repository_provider.dart';
 import 'package:gollist/repository/user/session_repository_provider.dart';
 import 'package:gollist/ui/sync/sync_scheduler.dart';
@@ -21,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_operation_server.dart';
 import '../../helpers/fake_operation_receiver.dart';
+import '../../helpers/in_memory_local_instance_repository.dart';
 import '../../helpers/in_memory_operation_queue_repository.dart';
 import '../../helpers/in_memory_session_repository.dart';
 
@@ -67,6 +69,9 @@ void main() {
       ProviderScope(
         overrides: [
           sessionRepositoryProvider.overrideWithValue(sessionRepository),
+          localInstanceRepositoryProvider.overrideWithValue(
+            InMemoryLocalInstanceRepository(openSession.instanceUrl),
+          ),
           operationReceiverProvider.overrideWithValue(receiver),
           operationQueueRepositoryProvider.overrideWithValue(queue),
           operationTransportProvider.overrideWithValue(server),

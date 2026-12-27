@@ -33,6 +33,15 @@ class InMemoryOperationQueueRepository implements OperationQueueRepository {
   }
 
   @override
+  Future<int> countActions() async {
+    final Set<String> actionIds = <String>{
+      for (final Operation operation in queuedOperations) operation.actionId,
+    };
+
+    return actionIds.length;
+  }
+
+  @override
   Future<void> remove(Set<String> operationIds) async {
     queuedOperations.removeWhere(
       (Operation operation) => operationIds.contains(operation.id),
