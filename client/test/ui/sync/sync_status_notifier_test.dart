@@ -16,6 +16,7 @@ import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/gollist_app.dart';
 import 'package:gollist/repository/sync/local_instance_repository_provider.dart';
 import 'package:gollist/repository/sync/operation_queue_repository_provider.dart';
+import 'package:gollist/repository/shopping_list/shopping_list_content_repository_provider.dart';
 import 'package:gollist/repository/user/session_repository_provider.dart';
 import 'package:gollist/ui/sync/operation_subscription_keeper.dart';
 import 'package:gollist/ui/sync/sync_scheduler.dart';
@@ -28,6 +29,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/fake_operation_server.dart';
 import '../../helpers/fake_household_member_refresher.dart';
 import '../../helpers/fake_operation_receiver.dart';
+import '../../helpers/fake_shopping_list_content_repository.dart';
 import '../../helpers/fake_operation_subscriber.dart';
 import '../../helpers/in_memory_local_instance_repository.dart';
 import '../../helpers/in_memory_operation_queue_repository.dart';
@@ -94,6 +96,9 @@ void main() {
           ),
           operationSubscriberProvider.overrideWithValue(subscriber),
           householdMemberRefresherProvider.overrideWithValue(memberRefresher),
+          shoppingListContentRepositoryProvider.overrideWithValue(
+            const FakeShoppingListContentRepository(),
+          ),
           operationReceiverProvider.overrideWithValue(receiver),
           operationQueueRepositoryProvider.overrideWithValue(queue),
           operationTransportProvider.overrideWithValue(server),
@@ -371,7 +376,7 @@ void main() {
       find.textContaining('Veuillez mettre à jour l’application'),
       findsOneWidget,
     );
-    expect(find.text('Vos listes de courses'), findsOneWidget);
+    expect(find.text('Aucune liste pour l’instant'), findsOneWidget);
 
     // Ni nouvelle opération, ni retour au premier plan, ni délai n’y change
     // rien : la file attend la mise à jour.
@@ -488,7 +493,7 @@ void main() {
     await queueOperation(1);
     await pumpApp(tester);
 
-    expect(find.text('Vos listes de courses'), findsOneWidget);
+    expect(find.text('Aucune liste pour l’instant'), findsOneWidget);
     expect(find.textContaining('Veuillez vous reconnecter'), findsOneWidget);
     // Aucune nouvelle tentative avec ce jeton.
     await tester.pump(SyncScheduler.retryDelay * 2);
@@ -510,7 +515,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(sessionRepository.storedSession?.token, 'nouveau jeton');
-    expect(find.text('Vos listes de courses'), findsOneWidget);
+    expect(find.text('Aucune liste pour l’instant'), findsOneWidget);
     expect(find.textContaining('Veuillez vous reconnecter'), findsNothing);
     expect(server.recordedOperations, hasLength(1));
     expect(queue.queuedOperations, isEmpty);

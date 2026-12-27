@@ -10,6 +10,7 @@ import 'package:gollist/domain/sync/value_object/operation.dart';
 import 'package:gollist/gollist_app.dart';
 import 'package:gollist/repository/sync/local_instance_repository_provider.dart';
 import 'package:gollist/repository/sync/operation_queue_repository_provider.dart';
+import 'package:gollist/repository/shopping_list/shopping_list_content_repository_provider.dart';
 import 'package:gollist/repository/user/session_repository_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -19,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_household_member_refresher.dart';
 import '../../helpers/fake_operation_receiver.dart';
+import '../../helpers/fake_shopping_list_content_repository.dart';
 import '../../helpers/fake_operation_subscriber.dart';
 import '../../helpers/in_memory_local_instance_repository.dart';
 import '../../helpers/in_memory_operation_queue_repository.dart';
@@ -46,6 +48,9 @@ void main() {
           ),
           householdMemberRefresherProvider.overrideWithValue(
             FakeHouseholdMemberRefresher(),
+          ),
+          shoppingListContentRepositoryProvider.overrideWithValue(
+            const FakeShoppingListContentRepository(),
           ),
           operationReceiverProvider.overrideWithValue(FakeOperationReceiver()),
           operationQueueRepositoryProvider.overrideWithValue(
@@ -141,7 +146,7 @@ void main() {
       localInstanceRepository.instanceUrl,
       Uri.parse('https://gollist.exemple.fr'),
     );
-    expect(find.text('Vos listes de courses'), findsOneWidget);
+    expect(find.text('Aucune liste pour l’instant'), findsOneWidget);
   });
 
   testWidgets('n’efface rien si la nouvelle instance refuse la connexion', (
@@ -182,7 +187,7 @@ void main() {
     await tester.tap(find.text('Effacer et se connecter'));
     await tester.pumpAndSettle();
     expect(localInstanceRepository.eraseCount, 1);
-    expect(find.text('Vos listes de courses'), findsOneWidget);
+    expect(find.text('Aucune liste pour l’instant'), findsOneWidget);
   });
 
   testWidgets('ouvre la session et affiche l’accueil', (
@@ -201,7 +206,7 @@ void main() {
 
     await submitForm(tester, 'gollist.exemple.fr');
 
-    expect(find.text('Vos listes de courses'), findsOneWidget);
+    expect(find.text('Aucune liste pour l’instant'), findsOneWidget);
     expect(sessionRepository.storedSession?.token, 'jeton');
   });
 

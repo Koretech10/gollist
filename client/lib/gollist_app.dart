@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gollist/domain/sync/enum/sync_status.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/ui/core/gollist_theme.dart';
-import 'package:gollist/ui/core/home_screen.dart';
+import 'package:gollist/ui/shopping_list/shopping_list_screen.dart';
 import 'package:gollist/ui/sync/sync_status_provider.dart';
 import 'package:gollist/ui/user/log_in_screen.dart';
 import 'package:gollist/ui/user/session_provider.dart';
@@ -44,6 +44,6 @@ class GollistApp extends ConsumerWidget {
       return const LogInScreen();
     }
 
-    return const HomeScreen();
+    return const ShoppingListScreen();
   }
 }
