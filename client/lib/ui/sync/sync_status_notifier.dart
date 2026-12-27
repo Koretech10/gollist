@@ -7,6 +7,7 @@ import 'package:gollist/repository/sync/operation_queue_repository_provider.dart
 import 'package:gollist/ui/sync/sync_scheduler.dart';
 import 'package:gollist/ui/sync/operation_queue_sender_provider.dart';
 import 'package:gollist/ui/sync/operation_receiver_provider.dart';
+import 'package:gollist/ui/user/household_member_refresher_provider.dart';
 import 'package:gollist/ui/user/session_provider.dart';
 
 /// Fait tourner la synchronisation tant qu’une session est ouverte. Une
@@ -29,6 +30,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       operationQueueSender: ref.watch(operationQueueSenderProvider),
       operationReceiver: ref.watch(operationReceiverProvider),
       operationSubscriber: ref.watch(operationSubscriberProvider),
+      householdMemberRefresher: ref.watch(householdMemberRefresherProvider),
       onSessionRefused: _handleSessionRefusal,
       onApplicationOutdated: _handleOutdatedApplication,
     );

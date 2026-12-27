@@ -10,6 +10,7 @@ import 'package:gollist/domain/sync/exception/outdated_application_exception.dar
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 import 'package:gollist/domain/sync/value_object/operation.dart';
 import 'package:gollist/domain/sync/value_object/recorded_operation.dart';
+import 'package:gollist/domain/user/exception/household_members_unavailable_exception.dart';
 import 'package:gollist/domain/user/exception/session_refused_exception.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/gollist_app.dart';
@@ -21,9 +22,11 @@ import 'package:gollist/ui/sync/sync_scheduler.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:gollist/ui/sync/operation_receiver_provider.dart';
+import 'package:gollist/ui/user/household_member_refresher_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_operation_server.dart';
+import '../../helpers/fake_household_member_refresher.dart';
 import '../../helpers/fake_operation_receiver.dart';
 import '../../helpers/fake_operation_subscriber.dart';
 import '../../helpers/in_memory_local_instance_repository.dart';
@@ -42,6 +45,7 @@ void main() {
   late FakeOperationServer server;
   late FakeOperationReceiver receiver;
   late FakeOperationSubscriber subscriber;
+  late FakeHouseholdMemberRefresher memberRefresher;
   late InMemoryOperationQueueRepository queue;
   late InMemorySessionRepository sessionRepository;
 
@@ -49,6 +53,7 @@ void main() {
     server = FakeOperationServer();
     receiver = FakeOperationReceiver();
     subscriber = FakeOperationSubscriber();
+    memberRefresher = FakeHouseholdMemberRefresher();
     queue = InMemoryOperationQueueRepository();
     sessionRepository = InMemorySessionRepository(openSession);
   });
@@ -88,6 +93,7 @@ void main() {
             InMemoryLocalInstanceRepository(openSession.instanceUrl),
           ),
           operationSubscriberProvider.overrideWithValue(subscriber),
+          householdMemberRefresherProvider.overrideWithValue(memberRefresher),
           operationReceiverProvider.overrideWithValue(receiver),
           operationQueueRepositoryProvider.overrideWithValue(queue),
           operationTransportProvider.overrideWithValue(server),
@@ -270,6 +276,39 @@ void main() {
 
     expect(receiver.catchUpCount, catchUpCountAtOpening + 1);
     sendToBackground(tester);
+  });
+
+  testWidgets('relit les membres du foyer à l’ouverture et à chaque '
+      'abonnement, puis seulement pour un auteur inconnu', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    expect(memberRefresher.refreshCount, 1);
+
+    subscriber.acceptLastSubscription();
+    await tester.pump();
+    expect(memberRefresher.refreshCount, 2);
+
+    subscriber.publish(<RecordedOperation>[createRecordedOperation(1)]);
+    await tester.pump();
+    expect(memberRefresher.refreshCount, 2);
+    expect(memberRefresher.unknownCheckerSearchCount, 1);
+    sendToBackground(tester);
+  });
+
+  testWidgets('des membres du foyer indisponibles n’arrêtent rien, et sont '
+      'redemandés à l’échange suivant', (WidgetTester tester) async {
+    memberRefresher.failure =
+        HouseholdMembersUnavailableException.forStatusCode(502);
+    await pumpApp(tester);
+    await tester.pump(SyncScheduler.retryDelay * 2);
+    expect(memberRefresher.refreshCount, 1);
+
+    memberRefresher.failure = null;
+    await queueOperation(1);
+    await tester.pump();
+    expect(server.recordedOperations, hasLength(1));
+    expect(memberRefresher.refreshCount, 2);
   });
 
   testWidgets('ferme l’abonnement en arrière-plan et le rouvre au premier '

@@ -14,8 +14,10 @@ import 'package:gollist/repository/user/session_repository_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:gollist/ui/sync/operation_receiver_provider.dart';
+import 'package:gollist/ui/user/household_member_refresher_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fake_household_member_refresher.dart';
 import '../../helpers/fake_operation_receiver.dart';
 import '../../helpers/fake_operation_subscriber.dart';
 import '../../helpers/in_memory_local_instance_repository.dart';
@@ -41,6 +43,9 @@ void main() {
         overrides: [
           operationSubscriberProvider.overrideWithValue(
             FakeOperationSubscriber(),
+          ),
+          householdMemberRefresherProvider.overrideWithValue(
+            FakeHouseholdMemberRefresher(),
           ),
           operationReceiverProvider.overrideWithValue(FakeOperationReceiver()),
           operationQueueRepositoryProvider.overrideWithValue(
