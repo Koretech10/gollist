@@ -236,6 +236,58 @@ void main() {
     expect((await tablet.findVisibleItems()).single.isChecked, isFalse);
   });
 
+  test('applique un lot publié sans rattrapage, une seule fois', () async {
+    final int catchUpCount = server.catchUpCount;
+    phone.local.clock.setMilliseconds(startMilliseconds + 1000);
+    await phone.updateItem(itemId, 'label', '1 L lait');
+    await phone.updateItem(itemId, 'isChecked', true);
+    await phone.send();
+
+    // La première opération du lot est déjà connue de la tablette.
+    expect(await tablet.receivePublishedFrom(3), isTrue);
+    expect(await tablet.receivePublishedFrom(3), isTrue);
+
+    final Item item = (await tablet.findVisibleItems()).single;
+    expect(item.label, '1 L lait');
+    expect(item.isChecked, isTrue);
+    expect(
+      await tablet.lastServerSequenceRepository.findLastServerSequence(),
+      5,
+    );
+    expect(server.catchUpCount, catchUpCount);
+  });
+
+  test('n’applique rien d’un lot publié après un trou, que le rattrapage '
+      'comble', () async {
+    phone.local.clock.setMilliseconds(startMilliseconds + 1000);
+    await phone.updateItem(itemId, 'label', '1 L lait');
+    await phone.updateItem(itemId, 'isChecked', true);
+    await phone.send();
+
+    expect(await tablet.receivePublishedFrom(5), isFalse);
+    expect((await tablet.findVisibleItems()).single.isChecked, isFalse);
+
+    await tablet.catchUp();
+    expect((await tablet.findVisibleItems()).single.label, '1 L lait');
+    expect((await tablet.findVisibleItems()).single.isChecked, isTrue);
+  });
+
+  test('un contenu publié inconnu signale une application trop '
+      'ancienne', () async {
+    server.recordedOperations.add(
+      OperationFactory().delete(
+        entityType: 'ListTemplate',
+        entityId: '01JFZ9D0000000000000000001',
+        hlc: '1734567899999-0000-01JFZ8Q3V2N6R4T7W9X0Y1Z2A3',
+      ),
+    );
+
+    await expectLater(
+      tablet.receivePublishedFrom(4),
+      throwsA(isA<OutdatedApplicationException>()),
+    );
+  });
+
   test('quel que soit l’ordre des échanges, tous les appareils finissent '
       'dans le même état', () async {
     // Tirages reproductibles : la graine est fixe.
@@ -262,7 +314,7 @@ void main() {
           startMilliseconds + step * 500 + clockOffsets[deviceIndex],
         );
         final List<Item> visibleItems = await device.findVisibleItems();
-        final int action = random.nextInt(10);
+        final int action = random.nextInt(11);
         if (action == 0 || visibleItems.isEmpty) {
           await createItem(
             device,
@@ -282,6 +334,11 @@ void main() {
             await device.send();
           case 8:
             await device.catchUp();
+          case 9:
+            // Un lot publié, parfois après un trou ou déjà connu.
+            await device.receivePublishedFrom(
+              1 + random.nextInt(server.recordedOperations.length),
+            );
           default:
             await device.synchronize();
         }

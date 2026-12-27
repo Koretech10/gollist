@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gollist/api/sync/operation_subscriber_provider.dart';
 import 'package:gollist/api/http_client_provider.dart';
 import 'package:gollist/api/sync/operation_transport_provider.dart';
 import 'package:gollist/domain/sync/enum/operation_kind.dart';
@@ -8,12 +9,14 @@ import 'package:gollist/domain/sync/exception/full_resync_required_exception.dar
 import 'package:gollist/domain/sync/exception/outdated_application_exception.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 import 'package:gollist/domain/sync/value_object/operation.dart';
+import 'package:gollist/domain/sync/value_object/recorded_operation.dart';
 import 'package:gollist/domain/user/exception/session_refused_exception.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/gollist_app.dart';
 import 'package:gollist/repository/sync/local_instance_repository_provider.dart';
 import 'package:gollist/repository/sync/operation_queue_repository_provider.dart';
 import 'package:gollist/repository/user/session_repository_provider.dart';
+import 'package:gollist/ui/sync/operation_subscription_keeper.dart';
 import 'package:gollist/ui/sync/sync_scheduler.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -22,6 +25,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_operation_server.dart';
 import '../../helpers/fake_operation_receiver.dart';
+import '../../helpers/fake_operation_subscriber.dart';
 import '../../helpers/in_memory_local_instance_repository.dart';
 import '../../helpers/in_memory_operation_queue_repository.dart';
 import '../../helpers/in_memory_session_repository.dart';
@@ -37,30 +41,41 @@ void main() {
 
   late FakeOperationServer server;
   late FakeOperationReceiver receiver;
+  late FakeOperationSubscriber subscriber;
   late InMemoryOperationQueueRepository queue;
   late InMemorySessionRepository sessionRepository;
 
   setUp(() {
     server = FakeOperationServer();
     receiver = FakeOperationReceiver();
+    subscriber = FakeOperationSubscriber();
     queue = InMemoryOperationQueueRepository();
     sessionRepository = InMemorySessionRepository(openSession);
   });
 
+  Operation createOperation(int number) {
+    return Operation(
+      id: '01JFZ9E000000000000000000$number',
+      actionId: '01JFZ9F000000000000000000$number',
+      authorId: userId,
+      kind: OperationKind.update,
+      entityType: 'Item',
+      entityId: '01JFZ9B0000000000000000001',
+      field: 'isChecked',
+      value: true,
+      hlc: Hlc.fromString('173456789012$number-0000-$userId'),
+      previousHlc: Hlc.fromString('1734567890120-0000-$userId'),
+    );
+  }
+
   Future<void> queueOperation(int number) async {
-    await queue.add(
-      Operation(
-        id: '01JFZ9E000000000000000000$number',
-        actionId: '01JFZ9F000000000000000000$number',
-        authorId: userId,
-        kind: OperationKind.update,
-        entityType: 'Item',
-        entityId: '01JFZ9B0000000000000000001',
-        field: 'isChecked',
-        value: true,
-        hlc: Hlc.fromString('173456789012$number-0000-$userId'),
-        previousHlc: Hlc.fromString('1734567890120-0000-$userId'),
-      ),
+    await queue.add(createOperation(number));
+  }
+
+  RecordedOperation createRecordedOperation(int serverSequence) {
+    return RecordedOperation(
+      operation: createOperation(serverSequence),
+      serverSequence: serverSequence,
     );
   }
 
@@ -72,6 +87,7 @@ void main() {
           localInstanceRepositoryProvider.overrideWithValue(
             InMemoryLocalInstanceRepository(openSession.instanceUrl),
           ),
+          operationSubscriberProvider.overrideWithValue(subscriber),
           operationReceiverProvider.overrideWithValue(receiver),
           operationQueueRepositoryProvider.overrideWithValue(queue),
           operationTransportProvider.overrideWithValue(server),
@@ -222,6 +238,88 @@ void main() {
 
     expect(receiver.catchUpCount, catchUpCountAtOpening);
     expect(server.recordedOperations, hasLength(1));
+  });
+
+  testWidgets('applique les lots publiés sans rattrapage, et comble un trou '
+      'par un rattrapage', (WidgetTester tester) async {
+    subscriber.isReachable = true;
+    await pumpApp(tester);
+    final int catchUpCountAtOpening = receiver.catchUpCount;
+
+    subscriber.publish(<RecordedOperation>[createRecordedOperation(1)]);
+    subscriber.publish(<RecordedOperation>[createRecordedOperation(2)]);
+    await tester.pump();
+    expect(receiver.publishedSequences, <int>[1, 2]);
+    expect(receiver.catchUpCount, catchUpCountAtOpening);
+
+    receiver.isMissingOperations = true;
+    subscriber.publish(<RecordedOperation>[createRecordedOperation(4)]);
+    await tester.pump();
+    expect(receiver.catchUpCount, catchUpCountAtOpening + 1);
+    sendToBackground(tester);
+  });
+
+  testWidgets('rattrape après chaque abonnement', (WidgetTester tester) async {
+    subscriber.isReachable = true;
+    await pumpApp(tester);
+    final int catchUpCountAtOpening = receiver.catchUpCount;
+
+    subscriber.cutConnection();
+    await tester.pump();
+    await tester.pump(OperationSubscriptionKeeper.renewalDelay);
+
+    expect(receiver.catchUpCount, catchUpCountAtOpening + 1);
+    sendToBackground(tester);
+  });
+
+  testWidgets('ferme l’abonnement en arrière-plan et le rouvre au premier '
+      'plan', (WidgetTester tester) async {
+    subscriber.isReachable = true;
+    await pumpApp(tester);
+    expect(subscriber.isConnected(), isTrue);
+
+    sendToBackground(tester);
+    await tester.pump(const Duration(minutes: 5));
+    expect(subscriber.isConnected(), isFalse);
+
+    bringToForeground(tester);
+    await tester.pump();
+    expect(subscriber.isConnected(), isTrue);
+    expect(subscriber.getSubscriptionCount(), 2);
+    sendToBackground(tester);
+  });
+
+  testWidgets('une session refusée ferme aussi l’abonnement', (
+    WidgetTester tester,
+  ) async {
+    subscriber.isReachable = true;
+    await pumpApp(tester);
+
+    server.acceptsSession = false;
+    await queueOperation(1);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Veuillez vous reconnecter'), findsOneWidget);
+    expect(subscriber.isConnected(), isFalse);
+
+    sendToBackground(tester);
+    bringToForeground(tester);
+    await tester.pump();
+    expect(subscriber.getSubscriptionCount(), 1);
+  });
+
+  testWidgets('un abonnement refusé arrête aussi l’envoi', (
+    WidgetTester tester,
+  ) async {
+    subscriber.failure = SessionRefusedException.forInstance(
+      openSession.instanceUrl,
+    );
+    await pumpApp(tester);
+
+    await queueOperation(1);
+    await tester.pump();
+
+    expect(find.textContaining('Veuillez vous reconnecter'), findsOneWidget);
+    expect(server.pushCount, 0);
   });
 
   testWidgets('une application trop ancienne ne synchronise plus rien, et le '

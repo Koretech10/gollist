@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gollist/api/sync/operation_subscriber_provider.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/gollist_app.dart';
 import 'package:gollist/repository/sync/operation_queue_repository_provider.dart';
@@ -8,6 +9,7 @@ import 'package:gollist/ui/sync/operation_receiver_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_operation_receiver.dart';
+import 'helpers/fake_operation_subscriber.dart';
 import 'helpers/in_memory_operation_queue_repository.dart';
 import 'helpers/in_memory_session_repository.dart';
 
@@ -22,6 +24,9 @@ void main() {
   Widget createApp(Session? storedSession) {
     return ProviderScope(
       overrides: [
+        operationSubscriberProvider.overrideWithValue(
+          FakeOperationSubscriber(),
+        ),
         operationReceiverProvider.overrideWithValue(FakeOperationReceiver()),
         operationQueueRepositoryProvider.overrideWithValue(
           InMemoryOperationQueueRepository(),

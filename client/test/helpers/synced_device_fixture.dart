@@ -5,6 +5,7 @@ import 'package:gollist/database/gollist_database.dart';
 import 'package:gollist/domain/core/util/ulid.dart';
 import 'package:gollist/domain/sync/service/operation_queue_sender.dart';
 import 'package:gollist/domain/sync/service/operation_receiver.dart';
+import 'package:gollist/domain/sync/value_object/recorded_operation.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/repository/core/drift_transaction_runner.dart';
 import 'package:gollist/repository/sync/drift_device_id_repository.dart';
@@ -22,7 +23,7 @@ class SyncedDeviceFixture {
   SyncedDeviceFixture({
     required int deviceNumber,
     required this.userId,
-    required FakeOperationServer server,
+    required this._server,
   }) : local = LocalWriterFixture(randomSeed: deviceNumber) {
     // Une base par appareil, chacune avec sa connexion : voulu.
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -30,11 +31,11 @@ class SyncedDeviceFixture {
     lastServerSequenceRepository = DriftLastServerSequenceRepository(database);
     _operationQueueSender = OperationQueueSender(
       operationQueueRepository: DriftOperationQueueRepository(database),
-      operationTransport: server,
+      operationTransport: _server,
     );
     _operationReceiver = OperationReceiver(
       transactionRunner: DriftTransactionRunner(database),
-      operationTransport: server,
+      operationTransport: _server,
       operationApplier: local.operationApplier,
       deviceIdRepository: DriftDeviceIdRepository(
         database: database,
@@ -46,6 +47,7 @@ class SyncedDeviceFixture {
     );
   }
 
+  final FakeOperationServer _server;
   final LocalWriterFixture local;
   final String userId;
 
@@ -68,6 +70,22 @@ class SyncedDeviceFixture {
 
   Future<void> catchUp() async {
     await _operationReceiver.catchUp(getSession());
+  }
+
+  /// Reçoit par le temps réel les opérations du serveur à partir de ce
+  /// numéro. Renvoie faux s’il faut un rattrapage.
+  Future<bool> receivePublishedFrom(int firstSequence) async {
+    return _operationReceiver.receivePublished(<RecordedOperation>[
+      for (
+        int sequence = firstSequence;
+        sequence <= _server.recordedOperations.length;
+        sequence++
+      )
+        RecordedOperation(
+          operation: _server.recordedOperations[sequence - 1],
+          serverSequence: sequence,
+        ),
+    ]);
   }
 
   /// Comme à la reconnexion : la file d’abord, le rattrapage ensuite.

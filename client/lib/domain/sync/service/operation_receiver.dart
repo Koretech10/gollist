@@ -17,8 +17,9 @@ import 'package:gollist/domain/sync/value_object/operation_catch_up.dart';
 import 'package:gollist/domain/sync/value_object/recorded_operation.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 
-/// Rattrape le journal du serveur : applique à la base locale les opérations
-/// enregistrées depuis la dernière que l’appareil a reçue, dans leur ordre.
+/// Applique à la base locale les opérations enregistrées par le serveur
+/// depuis la dernière que l’appareil a reçue, dans leur ordre : par
+/// rattrapage du journal, ou au fil de leur publication.
 ///
 /// Les opérations de l’appareil reviennent avec les autres : les règles de
 /// résolution les laissent alors sans effet.
@@ -48,8 +49,8 @@ class OperationReceiver {
   /// Se termine quand l’appareil a tout reçu, ou lève l’exception du
   /// transport à la première erreur. Un type ou un champ inconnu vient d’un
   /// serveur plus récent : OutdatedApplicationException arrête alors la
-  /// lecture du journal, sans rien sauter. À ne pas lancer deux fois en même
-  /// temps.
+  /// lecture du journal, sans rien sauter. À ne pas lancer en même temps
+  /// qu’une autre réception.
   Future<void> catchUp(Session session) async {
     bool hasMore = true;
     while (hasMore) {
@@ -66,44 +67,79 @@ class OperationReceiver {
           lastServerSequence + 1,
         );
       }
-      _checkContinuity(recordedOperations, lastServerSequence);
-
-      for (
-        int start = 0;
-        start < recordedOperations.length;
-        start += maxTransactionSize
-      ) {
-        final int end = min(
-          start + maxTransactionSize,
-          recordedOperations.length,
-        );
-        try {
-          await _applyBatch(recordedOperations.sublist(start, end));
-        } on UnknownSyncEntityTypeException catch (exception) {
-          throw OutdatedApplicationException.forUnknownContent(
-            exception.message,
-          );
-        } on UnknownSyncFieldException catch (exception) {
-          throw OutdatedApplicationException.forUnknownContent(
-            exception.message,
-          );
-        }
+      final int? missingSequence = _findMissingSequence(
+        recordedOperations,
+        lastServerSequence,
+      );
+      if (missingSequence != null) {
+        throw CatchUpFailedException.forMissingOperation(missingSequence);
       }
+
+      await _applyAll(recordedOperations);
     }
   }
 
+  /// Applique un lot que le serveur vient de publier. Celles que l’appareil
+  /// connaît déjà sont ignorées.
+  ///
+  /// Renvoie faux, sans rien appliquer, s’il manque une opération avant ou
+  /// dans le lot : seul un rattrapage peut alors l’apporter. Un contenu
+  /// inconnu a le même effet que dans [catchUp]. À ne pas lancer en même
+  /// temps qu’une autre réception.
+  Future<bool> receivePublished(
+    List<RecordedOperation> publishedOperations,
+  ) async {
+    final int lastServerSequence = await _lastServerSequenceRepository
+        .findLastServerSequence();
+    final List<RecordedOperation> newOperations = <RecordedOperation>[
+      for (final RecordedOperation publishedOperation in publishedOperations)
+        if (publishedOperation.serverSequence > lastServerSequence)
+          publishedOperation,
+    ];
+    if (_findMissingSequence(newOperations, lastServerSequence) != null) {
+      return false;
+    }
+
+    await _applyAll(newOperations);
+
+    return true;
+  }
+
   /// Les numéros se suivent sans trou : appliquer la suite d’une opération
-  /// manquante la perdrait pour toujours.
-  void _checkContinuity(
+  /// manquante la perdrait pour toujours. Renvoie le premier numéro qui
+  /// manque.
+  int? _findMissingSequence(
     List<RecordedOperation> recordedOperations,
     int lastServerSequence,
   ) {
     int expectedSequence = lastServerSequence + 1;
     for (final RecordedOperation recordedOperation in recordedOperations) {
       if (recordedOperation.serverSequence != expectedSequence) {
-        throw CatchUpFailedException.forMissingOperation(expectedSequence);
+        return expectedSequence;
       }
       expectedSequence++;
+    }
+
+    return null;
+  }
+
+  Future<void> _applyAll(List<RecordedOperation> recordedOperations) async {
+    for (
+      int start = 0;
+      start < recordedOperations.length;
+      start += maxTransactionSize
+    ) {
+      final int end = min(
+        start + maxTransactionSize,
+        recordedOperations.length,
+      );
+      try {
+        await _applyBatch(recordedOperations.sublist(start, end));
+      } on UnknownSyncEntityTypeException catch (exception) {
+        throw OutdatedApplicationException.forUnknownContent(exception.message);
+      } on UnknownSyncFieldException catch (exception) {
+        throw OutdatedApplicationException.forUnknownContent(exception.message);
+      }
     }
   }
 

@@ -55,7 +55,7 @@ lib/
 │   │   ├── exception/
 │   │   ├── factory/          # Dart pur : fabriques d’objets-valeurs (HlcFactory) ; un générateur de chaînes est un utilitaire
 │   │   ├── repository/       # interfaces des repositories, implémentées dans lib/repository/
-│   │   ├── service/          # services qui lisent ou écrivent en base par les interfaces des repositories (LocalWriter), et interface du transport (OperationTransport), implémentée dans lib/api/
+│   │   ├── service/          # services qui lisent ou écrivent en base par les interfaces des repositories (LocalWriter), et interfaces du transport (OperationTransport, OperationSubscriber), implémentées dans lib/api/
 │   │   ├── value_object/     # Dart pur : objets-valeurs (Hlc, Operation)
 │   │   └── util/             # Dart pur : utilitaires, dont les règles de résolution (EntityResolver, FieldResolver, scénarios partagés) et la génération des positions (PositionGenerator)
 │   ├── shopping_list/        # listes, catégories, articles ; mêmes sous-dossiers, dont :
