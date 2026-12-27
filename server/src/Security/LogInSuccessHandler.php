@@ -16,7 +16,9 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationSuccessHandlerI
 /**
  * Connexion réussie (POST /api/login, authentificateur json_login) : ouvre
  * une session et renvoie son jeton, que l’appareil envoie ensuite dans
- * l’en-tête `Authorization: Bearer` (CLAUDE.md §7).
+ * l’en-tête `Authorization: Bearer` (CLAUDE.md §7), avec l’utilisateur
+ * connecté : l’appareil doit nommer l’auteur de ses opérations, même hors
+ * ligne.
  */
 readonly class LogInSuccessHandler implements AuthenticationSuccessHandlerInterface
 {
@@ -42,6 +44,12 @@ readonly class LogInSuccessHandler implements AuthenticationSuccessHandlerInterf
             plainToken: $plainToken,
         ));
 
-        return new JsonResponse(['token' => $plainToken]);
+        return new JsonResponse([
+            'token' => $plainToken,
+            'user' => [
+                'id' => $user->getId(),
+                'name' => $user->getName(),
+            ],
+        ]);
     }
 }

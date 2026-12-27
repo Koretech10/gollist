@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Security;
 
 use App\Domain\User\Entity\AccessToken;
+use App\Domain\User\Entity\User;
 use App\Repository\User\AccessTokenRepository;
+use App\Repository\User\UserRepository;
 use App\Tests\Helper\UserSessionTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -32,6 +34,21 @@ class LogInSuccessHandlerTest extends WebTestCase
         $storedAccessToken = self::getContainer()->get(AccessTokenRepository::class)->findOneBy(['tokenHash' => \hash('sha256', $plainToken)]);
         self::assertInstanceOf(AccessToken::class, $storedAccessToken);
         self::assertSame('alice', $storedAccessToken->getUser()->getUsername());
+    }
+
+    /**
+     * L’appareil signe ses opérations avec cet identifiant.
+     */
+    public function testReturnsTheLoggedInUser(): void
+    {
+        $this->logIn('alice', 'secret-password');
+
+        $storedUser = self::getContainer()->get(UserRepository::class)->findOneBy(['username' => 'alice']);
+        self::assertInstanceOf(User::class, $storedUser);
+        self::assertSame(
+            ['id' => $storedUser->getId(), 'name' => 'Compte alice'],
+            $this->getResponseData()['user'] ?? null,
+        );
     }
 
     public function testGivesADifferentTokenToEachLogIn(): void
