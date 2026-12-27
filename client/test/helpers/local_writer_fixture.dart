@@ -24,7 +24,8 @@ import 'fixed_clock.dart';
 /// repositories sur une base en
 /// mémoire, une horloge fixe et des ULID déterministes.
 class LocalWriterFixture {
-  LocalWriterFixture() {
+  /// [randomSeed] distingue deux appareils : leurs ULID en dépendent.
+  LocalWriterFixture({int randomSeed = 1}) : _random = Random(randomSeed) {
     localWriter = createLocalWriter(DriftOperationQueueRepository(database));
   }
 
@@ -34,7 +35,7 @@ class LocalWriterFixture {
   final FixedClock clock = FixedClock(
     DateTime.fromMillisecondsSinceEpoch(initialMilliseconds, isUtc: true),
   );
-  final Random _random = Random(1);
+  final Random _random;
 
   // Construits à partir des autres propriétés, donc après elles.
   late final SyncedEntityRepositoryLocator entityRepositoryLocator =

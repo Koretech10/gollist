@@ -1,4 +1,5 @@
 import 'package:gollist/domain/sync/enum/operation_kind.dart';
+import 'package:gollist/domain/sync/exception/invalid_operation_exception.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
 
 /// Une opération du protocole : la création d’une entité, la modification
@@ -16,6 +17,59 @@ class Operation {
     required this.hlc,
     required this.previousHlc,
   });
+
+  /// Lit le format du protocole.
+  ///
+  /// Lève [InvalidOperationException] pour une opération incomplète,
+  /// UnknownOperationKindException ou InvalidHlcException pour un genre ou un
+  /// HLC hors format.
+  factory Operation.fromJson(Map<String, Object?> operationJson) {
+    if (operationJson case {
+      'id': final String id,
+      'actionId': final String actionId,
+      'author': final String authorId,
+      'kind': final String kindValue,
+      'entityType': final String entityType,
+      'entityId': final String entityId,
+      'field': final String? field,
+      'value': final Object? value,
+      'hlc': final String formattedHlc,
+      'previousHlc': final String? formattedPreviousHlc,
+    }) {
+      final OperationKind kind = OperationKind.fromValue(kindValue);
+      final bool hasExpectedContent;
+      switch (kind) {
+        case OperationKind.create:
+          hasExpectedContent = value is Map<String, Object?>;
+        case OperationKind.update:
+          hasExpectedContent = field != null && value != null;
+        case OperationKind.delete:
+          hasExpectedContent = true;
+      }
+
+      if (hasExpectedContent) {
+        Hlc? previousHlc;
+        if (formattedPreviousHlc != null) {
+          previousHlc = Hlc.fromString(formattedPreviousHlc);
+        }
+
+        return Operation(
+          id: id,
+          actionId: actionId,
+          authorId: authorId,
+          kind: kind,
+          entityType: entityType,
+          entityId: entityId,
+          field: field,
+          value: value,
+          hlc: Hlc.fromString(formattedHlc),
+          previousHlc: previousHlc,
+        );
+      }
+    }
+
+    throw InvalidOperationException.forOperationId(operationJson['id']);
+  }
 
   final String id;
 
