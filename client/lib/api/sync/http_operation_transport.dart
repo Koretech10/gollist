@@ -1,16 +1,15 @@
 import 'dart:convert';
 
 import 'package:gollist/api/json_response_decoder.dart';
+import 'package:gollist/api/sync/sync_access_checker.dart';
+import 'package:gollist/api/sync/sync_headers_factory.dart';
 import 'package:gollist/domain/sync/exception/catch_up_failed_exception.dart';
 import 'package:gollist/domain/sync/exception/full_resync_required_exception.dart';
-import 'package:gollist/domain/sync/exception/outdated_application_exception.dart';
 import 'package:gollist/domain/sync/exception/push_failed_exception.dart';
 import 'package:gollist/domain/sync/service/operation_transport.dart';
-import 'package:gollist/domain/sync/util/protocol_version.dart';
 import 'package:gollist/domain/sync/value_object/operation.dart';
 import 'package:gollist/domain/sync/value_object/operation_catch_up.dart';
 import 'package:gollist/domain/sync/value_object/recorded_operation.dart';
-import 'package:gollist/domain/user/exception/session_refused_exception.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:http/http.dart' as http;
 
@@ -20,7 +19,8 @@ class HttpOperationTransport implements OperationTransport {
   HttpOperationTransport(this._httpClient);
 
   static const JsonResponseDecoder _responseDecoder = JsonResponseDecoder();
-  static const String _protocolVersionHeader = 'Gollist-Protocol-Version';
+  static const SyncHeadersFactory _headersFactory = SyncHeadersFactory();
+  static const SyncAccessChecker _accessChecker = SyncAccessChecker();
   static const Duration _timeout = Duration(seconds: 30);
 
   final http.Client _httpClient;
@@ -35,7 +35,7 @@ class HttpOperationTransport implements OperationTransport {
       operations: operations,
     );
 
-    _checkAccess(response, session.instanceUrl);
+    _accessChecker.check(response, session.instanceUrl);
     if (response.statusCode != 200) {
       throw PushFailedException.forStatusCode(response.statusCode);
     }
@@ -53,7 +53,7 @@ class HttpOperationTransport implements OperationTransport {
       lastKnownSequence: lastKnownSequence,
     );
 
-    _checkAccess(response, session.instanceUrl);
+    _accessChecker.check(response, session.instanceUrl);
     switch (response.statusCode) {
       case 200:
         return _readOperationCatchUp(response, session.instanceUrl);
@@ -66,24 +66,6 @@ class HttpOperationTransport implements OperationTransport {
     throw CatchUpFailedException.forStatusCode(response.statusCode);
   }
 
-  /// Refus communs à toute la synchronisation.
-  void _checkAccess(http.Response response, Uri instanceUrl) {
-    switch (response.statusCode) {
-      case 401:
-        throw SessionRefusedException.forInstance(instanceUrl);
-      case 426:
-        throw OutdatedApplicationException.forInstance(instanceUrl);
-    }
-  }
-
-  Map<String, String> _createHeaders(Session session) {
-    return <String, String>{
-      'Accept': 'application/json',
-      'Authorization': 'Bearer ${session.token}',
-      _protocolVersionHeader: ProtocolVersion.current.toString(),
-    };
-  }
-
   Future<http.Response> _sendBatch({
     required Session session,
     required List<Operation> operations,
@@ -93,7 +75,7 @@ class HttpOperationTransport implements OperationTransport {
           .post(
             session.instanceUrl.resolve('/api/operations'),
             headers: <String, String>{
-              ..._createHeaders(session),
+              ..._headersFactory.create(session),
               'Content-Type': 'application/json',
             },
             body: jsonEncode(<String, Object>{
@@ -121,7 +103,7 @@ class HttpOperationTransport implements OperationTransport {
             session.instanceUrl.resolve(
               '/api/operations?since=$lastKnownSequence',
             ),
-            headers: _createHeaders(session),
+            headers: _headersFactory.create(session),
           )
           .timeout(_timeout);
     } on Exception {
@@ -155,17 +137,11 @@ class HttpOperationTransport implements OperationTransport {
     Uri instanceUrl,
   ) {
     if (operationJson is Map<String, Object?>) {
-      final Object? serverSequence = operationJson['serverSequence'];
-      if (serverSequence is int) {
-        try {
-          return RecordedOperation(
-            operation: Operation.fromJson(operationJson),
-            serverSequence: serverSequence,
-          );
-        } on Exception {
-          // Opération incomplète, genre ou HLC hors format.
-          throw CatchUpFailedException.forUnexpectedResponse(instanceUrl);
-        }
+      try {
+        return RecordedOperation.fromJson(operationJson);
+      } on Exception {
+        // Opération incomplète, genre ou HLC hors format.
+        throw CatchUpFailedException.forUnexpectedResponse(instanceUrl);
       }
     }
 
