@@ -530,7 +530,7 @@ Sans eux, Android Studio ne reconnaît pas le code Dart et affiche « Dart SDK i
 
 1. **File > Open**, puis le dossier du dépôt.
 2. **Settings > Languages & Frameworks > Dart** : cochez *Enable Dart support for the project*, indiquez le SDK `~/flutter-sdk/bin/cache/dart-sdk` (en entier), et cochez le module du projet dans la liste. L’analyse trouve seule `client/pubspec.yaml`.
-3. Pour lancer l’application depuis l’éditeur : **Run > Edit Configurations > + > Flutter**, avec *Dart entrypoint* = `client/lib/main.dart`. En ligne de commande, `flutter run` se lance depuis `client/`.
+3. Pour lancer l’application depuis l’éditeur : **Run > Edit Configurations > + > Flutter**, avec *Dart entrypoint* = `client/lib/main.dart` et *Additional run args* = `--dart-define-from-file=build/debug_defines.json`. Lancez d’abord `make client-run` une fois : la commande écrit ce fichier, qui fait accepter à l’application le certificat du serveur du poste, et relie l’appareil à ce serveur. Elle est à relancer après un redémarrage de l’appareil ou un `flutter clean`. L’adresse de l’instance à saisir dans l’application est `localhost`, sur l’émulateur comme sur un téléphone branché en USB.
 
 Le dossier `client/.idea/`, créé par `flutter create`, ne sert que si l’on ouvre `client/` seul.
 

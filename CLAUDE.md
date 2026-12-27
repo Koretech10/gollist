@@ -99,6 +99,7 @@ Une commande n’est ajoutée au `Makefile`, aux hooks et à ce paragraphe que d
 | `make client-check` | Vérifie le client : `make client-lint`, puis tests (`flutter test`). |
 | `make client-fix` | Corrige le format du client (`dart format`). |
 | `make client-gen` | Génère le code drift du client (`*.g.dart`), les outils des étapes de migration (`gollist_database.steps.dart`), le schéma de chaque version de la base locale (`client/drift_schemas/`) et les outils des tests de migration. Refuse un schéma modifié sans nouvelle `schemaVersion`. À lancer après toute modification d’une table ou de la base ; les fichiers produits sont commités avec leur source. |
+| `make client-run` | Lance le client en debug sur l’appareil Android branché ou émulé, serveur démarré (`make up`). L’application y joint l’instance de développement par `https://localhost` (`adb reverse`) et fait confiance à l’autorité de certification locale de Caddy. |
 
 ---
 
