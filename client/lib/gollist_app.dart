@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gollist/domain/sync/enum/sync_status.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/ui/core/gollist_theme.dart';
 import 'package:gollist/ui/core/home_screen.dart';
+import 'package:gollist/ui/sync/sync_status_provider.dart';
 import 'package:gollist/ui/user/log_in_screen.dart';
 import 'package:gollist/ui/user/session_provider.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +15,10 @@ class GollistApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Garde la synchronisation active quel que soit l’écran affiché, sans
+    // reconstruire l’application à chaque changement d’état.
+    ref.listen(syncStatusProvider, (SyncStatus? _, SyncStatus _) {});
+
     return MaterialApp(
       title: 'Gollist',
       debugShowCheckedModeBanner: false,
