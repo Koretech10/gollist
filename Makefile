@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor hooks editorconfig-check check up down server-lint server-check server-fix client-lint client-check client-fix client-gen
+.PHONY: help doctor hooks editorconfig-check check up down server-lint server-check server-fix client-lint client-check client-fix client-gen client-run
 
 help: ## Liste les commandes disponibles
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -94,3 +94,16 @@ client-gen: ## Génère le code drift et les schémas de la base locale
 	@cd client && dart run build_runner build \
 		&& dart run drift_dev make-migrations \
 		&& dart run drift_dev schema generate drift_schemas/gollist_database/ test/database/gollist_database/generated/
+
+# Réglages de compilation du client de développement : l’autorité de
+# certification locale de Caddy, en base64 (son certificat public seulement).
+CLIENT_DEBUG_DEFINES = client/build/debug_defines.json
+
+# « adb reverse » fait répondre https://localhost sur l’appareil comme sur le
+# poste : le certificat de Caddy ne vaut que pour ce nom, pas pour 10.0.2.2.
+client-run: ## Lance le client en debug sur l’appareil Android branché ou émulé
+	@mkdir -p $(dir $(CLIENT_DEBUG_DEFINES))
+	@authority=$$($(DOCKER_COMPOSE) exec -T php base64 -w 0 /data/caddy/pki/authorities/local/root.crt) \
+		&& printf '{"GOLLIST_DEBUG_AUTHORITY": "%s"}\n' "$$authority" > $(CLIENT_DEBUG_DEFINES)
+	@adb reverse tcp:443 tcp:443
+	@cd client && flutter run --dart-define-from-file=build/debug_defines.json

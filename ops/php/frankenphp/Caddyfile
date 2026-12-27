@@ -28,7 +28,7 @@
 		# rattrapage (GET /api/operations).
 		transport local
 		# Fixe, quelle que soit l’adresse par laquelle l’appareil joint
-		# l’instance (10.0.2.2 depuis l’émulateur Android).
+		# l’instance.
 		resource_identifier {$DEFAULT_URI}/.well-known/mercure
 		issuer {$DEFAULT_URI} {
 			subscriber {

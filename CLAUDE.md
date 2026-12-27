@@ -99,6 +99,7 @@ Une commande n’est ajoutée au `Makefile`, aux hooks et à ce paragraphe que d
 | `make client-check` | Vérifie le client : `make client-lint`, puis tests (`flutter test`). |
 | `make client-fix` | Corrige le format du client (`dart format`). |
 | `make client-gen` | Génère le code drift du client (`*.g.dart`), les outils des étapes de migration (`gollist_database.steps.dart`), le schéma de chaque version de la base locale (`client/drift_schemas/`) et les outils des tests de migration. Refuse un schéma modifié sans nouvelle `schemaVersion`. À lancer après toute modification d’une table ou de la base ; les fichiers produits sont commités avec leur source. |
+| `make client-run` | Lance le client en debug sur l’appareil Android branché ou émulé, serveur démarré (`make up`). L’application y joint l’instance de développement par `https://localhost` (`adb reverse`) et fait confiance à l’autorité de certification locale de Caddy. |
 
 ---
 
@@ -202,6 +203,7 @@ Aucune pour l’instant.
 - **Jetons de session** (2026-12-18) : jeton opaque aléatoire, stocké **haché** en base (la valeur en clair n’est connue que du client), révoqué en supprimant sa ligne. Transmis dans l’en-tête `Authorization: Bearer`, sur Android comme dans la PWA : pas de cookie, donc pas de protection CSRF à prévoir. Conséquences :
   - l’abonnement Mercure envoie lui aussi son jeton d’abonnement par en-tête. Dans la PWA, l’`EventSource` du navigateur ne le permet pas : le flux SSE doit être lu par `fetch` en streaming ;
   - le jeton est stocké sur l’appareil ; il n’est jamais placé dans une URL ni journalisé.
+- **Réponse de la connexion** (2026-12-27) : `POST /api/login` renvoie `token` et `user` (`id`, `name`). L’appareil a besoin de cet `id` pour nommer l’auteur de ses opérations, même hors ligne ; une seule requête ouvre donc une session complète.
 - **Expiration des jetons de session** (2026-12-21) : un jeton expire après **30 jours sans usage**. Sa date de dernier usage n’est réécrite qu’une fois par jour au plus, pour éviter une écriture en base à chaque requête. L’usage hors ligne n’en dépend pas, mais un appareil resté hors ligne plus de 30 jours doit se reconnecter.
 - **Gestion d’état Flutter** (2026-12-18) : Riverpod, **sans génération de code** (`docs/normes/client.md` §2). Il sert surtout à injecter les handlers, repositories et services dans les écrans (rôle du conteneur de services de Symfony) et à exposer les requêtes drift observées.
 - **Serveur web et proxy inverse** (2026-12-18) : FrankenPHP, un seul conteneur `php` qui réunit Caddy (HTTPS), PHP et le hub Mercure intégré, sur la base du modèle Docker officiel de Symfony. Caddy sert aussi les fichiers de la PWA et l’APK. Le serveur d’hébergement n’a pas de proxy inverse existant : FrankenPHP occupe directement les ports 80 et 443.

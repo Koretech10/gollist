@@ -16,8 +16,9 @@ client/
 ├── lib/                      # le code de l’application            ≈ src/
 │   ├── main.dart             # point d’entrée                      ≈ public/index.php
 │   ├── gollist_app.dart      # racine de l’application             ≈ Kernel.php
+│   ├── api/                  # appels à l’API du serveur, par domaine
 │   ├── database/             # base locale drift, ses convertisseurs de colonnes et son provider Riverpod
-│   ├── domain/               # métier, par domaine (aujourd’hui core/, shopping_list/ et sync/) ≈ src/Domain/
+│   ├── domain/               # métier, par domaine (aujourd’hui core/, shopping_list/, sync/ et user/) ≈ src/Domain/
 │   ├── repository/           # requêtes sur la base locale, par domaine ≈ src/Repository/
 │   └── ui/                   # écrans et widgets, par domaine      ≈ contrôleurs et templates Twig
 │
@@ -33,7 +34,7 @@ client/
 
 Flutter dessine lui-même chaque pixel de l’écran, avec le même code Dart sur Android et dans le navigateur. Dans `lib/`, tout est un *widget* : un écran, un titre, un texte, ou l’application entière.
 
-`main.dart` lance `GollistApp` dans un `ProviderScope`. Ce widget choisit le thème, clair ou sombre selon le réglage de l’appareil, puis affiche `HomeScreen`.
+`main.dart` lance `GollistApp` dans un `ProviderScope`. Ce widget choisit le thème, clair ou sombre selon le réglage de l’appareil, puis affiche `LogInScreen` tant qu’aucune session n’est ouverte, `HomeScreen` ensuite.
 
 Le paquet s’appelle `gollist` : le code de `lib/` s’importe par `package:gollist/…`, comme l’espace de noms `App\` d’un projet Symfony.
 
@@ -108,12 +109,13 @@ Depuis la racine du dépôt :
 | `make client-check` | Format, analyse statique, tests | `make server-check` |
 | `make client-fix` | Corrige le format | `make server-fix` |
 | `make client-gen` | Génère le code drift et les schémas de la base locale | — |
+| `make client-run` | Lance l’application sur un émulateur ou un téléphone, reliée au serveur du poste | — |
 
 Depuis `client/` :
 
 | Commande | Rôle |
 |---|---|
-| `flutter run` | Compile et lance l’application sur un émulateur ou un téléphone, avec rechargement à chaud (`r`) |
+| `flutter run` | Compile et lance l’application sur un émulateur ou un téléphone, avec rechargement à chaud (`r`). Sans les réglages de `make client-run`, elle refuse le certificat du serveur du poste |
 | `flutter run -d chrome` | Lance la PWA dans Chrome |
 | `flutter devices` | Liste les appareils disponibles |
 | `flutter test` | Lance les tests |
@@ -131,8 +133,8 @@ Tout peut être supprimé sans risque : la commande suivante le recrée. Les paq
 
 ## Organisation à venir de `lib/`
 
-`domain/` contient les tables drift (`shopping_list/entity/` pour les listes, catégories et articles, `sync/entity/` pour la file d’opérations et l’état de l’appareil), les commandes d’un article et leurs handlers (`shopping_list/command/` et `command_handler/` : créer, modifier le libellé, cocher, supprimer), et du Dart pur : `core/util/` (horloge, générateur d’ULID), `core/repository/` (interface qui ouvre une transaction de la base locale), `sync/factory/` (fabrique des horodatages hybrides), `sync/value_object/` (horodatage hybride `Hlc`, opération, état détenu d’une entité), `sync/util/` (résolution des opérations par entité puis par champ, génération des positions par indexation fractionnaire, contrôle d’un texte saisi), `sync/enum/` (genre d’opération, état d’une entité, décisions des résolveurs), `sync/exception/` (`InvalidHlcException` pour un HLC hors format, `HlcOverflowException` au-delà du dernier HLC représentable, `UnknownOperationKindException` pour un genre d’opération hors du protocole, `InvalidPositionException` pour une position hors format ou des voisines mal ordonnées, `UnwritableEntityException` pour une action sur une entité inconnue ou supprimée, `UnknownSyncEntityTypeException` et `UnknownSyncFieldException` hors de la liste blanche, `InvalidSyncedTextException` pour un texte que le serveur refuserait) et `sync/repository/` (interfaces des repositories : identifiant et dernier HLC de l’appareil, file d’opérations, entités synchronisées). `sync/service/LocalWriter` enregistre une action de l’utilisateur : il écrit l’état local, l’opération et le dernier HLC dans une même transaction. Les implémentations drift sont dans `repository/<domaine>/`. Les prochains lots ajoutent à `domain/` d’autres commandes et handlers, d’autres exceptions et les autres règles pures de chaque domaine, puis, comme le décrit `docs/normes/client.md` §3 :
+`domain/` contient les tables drift (`shopping_list/entity/` pour les listes, catégories et articles, `sync/entity/` pour la file d’opérations et l’état de l’appareil), les commandes d’un article et leurs handlers (`shopping_list/command/` et `command_handler/` : créer, modifier le libellé, cocher, supprimer), et du Dart pur : `core/util/` (horloge, générateur d’ULID), `core/repository/` (interface qui ouvre une transaction de la base locale), `sync/factory/` (fabrique des horodatages hybrides), `sync/value_object/` (horodatage hybride `Hlc`, opération, état détenu d’une entité), `sync/util/` (résolution des opérations par entité puis par champ, génération des positions par indexation fractionnaire, contrôle d’un texte saisi), `sync/enum/` (genre d’opération, état d’une entité, décisions des résolveurs), `sync/exception/` (`InvalidHlcException` pour un HLC hors format, `HlcOverflowException` au-delà du dernier HLC représentable, `UnknownOperationKindException` pour un genre d’opération hors du protocole, `InvalidPositionException` pour une position hors format ou des voisines mal ordonnées, `UnwritableEntityException` pour une action sur une entité inconnue ou supprimée, `UnknownSyncEntityTypeException` et `UnknownSyncFieldException` hors de la liste blanche, `InvalidSyncedTextException` pour un texte que le serveur refuserait) et `sync/repository/` (interfaces des repositories : identifiant et dernier HLC de l’appareil, file d’opérations, entités synchronisées). `sync/service/LocalWriter` enregistre une action de l’utilisateur : il écrit l’état local, l’opération et le dernier HLC dans une même transaction. `user/` ouvre la session : `LogInCommandHandler` convertit l’adresse tapée (`InstanceAddressParser`), demande le jeton à l’instance (interface `Authenticator`) et le garde (interface `SessionRepository`). Les implémentations drift sont dans `repository/<domaine>/`, avec celle qui garde la session dans le stockage sécurisé de l’appareil ; les appels à l’API sont dans `api/<domaine>/`. Les prochains lots ajoutent à `domain/` d’autres commandes et handlers, d’autres exceptions et les autres règles pures de chaque domaine, puis, comme le décrit `docs/normes/client.md` §3 :
 
 | Dossier | Contenu | Équivalent serveur |
 |---|---|---|
-| `api/` | Client HTTP, abonnement Mercure | — |
+| `api/` | Envoi et rattrapage des opérations, abonnement Mercure | — |
