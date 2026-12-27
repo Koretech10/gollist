@@ -8,8 +8,10 @@ import 'package:gollist/repository/sync/operation_queue_repository_provider.dart
 import 'package:gollist/repository/user/session_repository_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:gollist/ui/sync/operation_receiver_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fake_operation_receiver.dart';
 import '../../helpers/in_memory_operation_queue_repository.dart';
 import '../../helpers/in_memory_session_repository.dart';
 
@@ -26,6 +28,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          operationReceiverProvider.overrideWithValue(FakeOperationReceiver()),
           operationQueueRepositoryProvider.overrideWithValue(
             InMemoryOperationQueueRepository(),
           ),
