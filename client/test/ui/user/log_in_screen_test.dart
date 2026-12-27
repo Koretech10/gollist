@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gollist/api/http_client_provider.dart';
 import 'package:gollist/gollist_app.dart';
+import 'package:gollist/repository/sync/operation_queue_repository_provider.dart';
 import 'package:gollist/repository/user/session_repository_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/in_memory_operation_queue_repository.dart';
 import '../../helpers/in_memory_session_repository.dart';
 
 void main() {
@@ -24,6 +26,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          operationQueueRepositoryProvider.overrideWithValue(
+            InMemoryOperationQueueRepository(),
+          ),
           sessionRepositoryProvider.overrideWithValue(sessionRepository),
           httpClientProvider.overrideWithValue(
             MockClient((http.Request _) async {

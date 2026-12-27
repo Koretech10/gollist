@@ -55,7 +55,7 @@ lib/
 │   │   ├── exception/
 │   │   ├── factory/          # Dart pur : fabriques d’objets-valeurs (HlcFactory) ; un générateur de chaînes est un utilitaire
 │   │   ├── repository/       # interfaces des repositories, implémentées dans lib/repository/
-│   │   ├── service/          # services qui lisent ou écrivent en base par les interfaces des repositories (LocalWriter)
+│   │   ├── service/          # services qui lisent ou écrivent en base par les interfaces des repositories (LocalWriter), et interface du transport (OperationTransport), implémentée dans lib/api/
 │   │   ├── value_object/     # Dart pur : objets-valeurs (Hlc, Operation)
 │   │   └── util/             # Dart pur : utilitaires, dont les règles de résolution (EntityResolver, FieldResolver, scénarios partagés) et la génération des positions (PositionGenerator)
 │   ├── shopping_list/        # listes, catégories, articles ; mêmes sous-dossiers, dont :
@@ -65,12 +65,12 @@ lib/
 ├── repository/<domaine>/     # requêtes drift (équivalent des repositories Doctrine), et stockage sécurisé de la session
 ├── database/                 # base drift : déclaration, migrations du schéma local
 │   └── converter/            # types de colonne (équivalent de src/Doctrine/Type/) : HlcConverter
-├── api/                      # transport : client HTTP, abonnement Mercure ; appels rangés par domaine (api/user/)
+├── api/                      # transport : client HTTP, abonnement Mercure ; appels rangés par domaine (api/user/, api/sync/)
 └── ui/<domaine>/             # écrans et widgets (rôle des contrôleurs) ; plus core/ (thème, écrans transversaux), help/ et onboarding/
 ```
 
 - Pas de bus côté client : l’écran appelle directement le handler injecté, qui expose une seule méthode `call()`.
-- Un provider Riverpod vit dans son propre fichier, suffixé `_provider.dart` : à côté de l’implémentation qu’il construit (`repository/`, `api/`, `database/`), ou dans `ui/<domaine>/` pour un handler et pour un état que l’interface observe. `domain/` n’en contient aucun : il ne connaît pas les implémentations.
+- Un provider Riverpod vit dans son propre fichier, suffixé `_provider.dart` : à côté de l’implémentation qu’il construit (`repository/`, `api/`, `database/`), ou dans `ui/<domaine>/` pour un handler, un service du domaine et un état que l’interface observe. `domain/` n’en contient aucun : il ne connaît pas les implémentations.
 - Nommage des commandes, handlers et exceptions identique à `server.md` §3 (`CheckItemCommand`, `CheckItemCommandHandler`, `UnknownSyncFieldException`) ; noms de fichiers en `snake_case`.
 - Exceptions, comme `server.md` §10 : toute erreur métier levée par le domaine est une exception **du domaine**, jamais `FormatException`, `ArgumentError` ou `StateError` génériques. Elle vit dans `domain/<domaine>/exception/`, implémente `Exception` et n’a **que des constructeurs nommés** (`InvalidHlcException.forCounter()`), sans constructeur par défaut : un `throw InvalidHlcException('…')` ne compile pas. Message en français, avec la valeur utile. Une `Error` (`StateError`…) reste réservée à un bug de programmation ou à un cas impossible, qu’on ne rattrape jamais.
 - Les dossiers `util/`, `factory/` et `value_object/` n’importent **ni Flutter ni drift** : ils ne manipulent que des valeurs. Le reste de `sync/` ne dépend de drift et du réseau qu’à travers des interfaces, pour être testé avec des implémentations factices.
@@ -120,6 +120,8 @@ lib/
 - Libellés en français, en dur dans les widgets, avec la typographie de `commun.md` §1.4.
 - Zones tactiles d’au moins 48 dp, utilisable à une main, thèmes clair et sombre.
 - Aucune attente réseau dans le chemin d’une action ; aucun indicateur de chargement pour une action locale.
+- Une session refusée par le serveur (401) n’interrompt jamais l’utilisateur : un bandeau propose de se reconnecter (`CLAUDE.md` §7).
+- Un bandeau qui concerne toute l’application, comme celui d’une session refusée, s’affiche en bas sur un écran étroit (`SnackBar`), en haut sur un écran large (`MaterialBanner`). Celui de la fusion d’articles (F15) reste sous sa ligne.
 - Aucune bulle d’aide ne s’ouvre sans action de l’utilisateur.
 - Widgets courts : extraire un widget dès qu’un `build` devient difficile à relire.
 

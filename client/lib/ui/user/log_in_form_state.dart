@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gollist/domain/user/command/log_in_command.dart';
 import 'package:gollist/domain/user/exception/invalid_instance_address_exception.dart';
 import 'package:gollist/domain/user/exception/log_in_failed_exception.dart';
+import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/ui/user/log_in_command_handler_provider.dart';
 import 'package:gollist/ui/user/log_in_form.dart';
 import 'package:gollist/ui/user/session_provider.dart';
@@ -17,6 +18,16 @@ class LogInFormState extends ConsumerState<LogInForm> {
 
   bool _isLoggingIn = false;
   String? _errorMessage;
+
+  /// Pour une reconnexion, l’adresse est déjà connue.
+  @override
+  void initState() {
+    super.initState();
+    final Session? previousSession = ref.read(sessionProvider).value;
+    if (previousSession != null) {
+      _instanceAddressController.text = previousSession.instanceUrl.toString();
+    }
+  }
 
   @override
   void dispose() {
@@ -128,6 +139,12 @@ class LogInFormState extends ConsumerState<LogInForm> {
     if (errorMessage == null) {
       // GollistApp remplace alors cet écran par l’accueil.
       ref.invalidate(sessionProvider);
+      // Ouvert par-dessus l’accueil, l’écran se ferme lui-même.
+      final NavigatorState navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop(true);
+        return;
+      }
     }
     setState(() {
       _isLoggingIn = false;

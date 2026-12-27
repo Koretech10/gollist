@@ -1,7 +1,8 @@
 import 'package:gollist/ui/user/log_in_form.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Écran de connexion, affiché tant qu’aucune session n’est ouverte.
+/// Écran de connexion, affiché tant qu’aucune session n’est ouverte, et
+/// par-dessus l’accueil pour remplacer une session refusée.
 class LogInScreen extends StatelessWidget {
   const LogInScreen({super.key});
 
