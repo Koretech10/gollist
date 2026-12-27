@@ -7,16 +7,21 @@ import 'package:gollist/domain/core/util/ulid.dart';
 import 'package:gollist/domain/sync/repository/operation_queue_repository.dart';
 import 'package:gollist/domain/sync/repository/synced_entity_repository.dart';
 import 'package:gollist/domain/sync/service/local_writer.dart';
+import 'package:gollist/domain/sync/service/operation_applier.dart';
 import 'package:gollist/domain/sync/service/synced_entity_repository_locator.dart';
 import 'package:gollist/repository/core/drift_transaction_runner.dart';
+import 'package:gollist/repository/shopping_list/drift_category_repository.dart';
 import 'package:gollist/repository/shopping_list/drift_item_repository.dart';
+import 'package:gollist/repository/shopping_list/drift_shopping_list_repository.dart';
 import 'package:gollist/repository/sync/drift_device_id_repository.dart';
 import 'package:gollist/repository/sync/drift_last_hlc_repository.dart';
 import 'package:gollist/repository/sync/drift_operation_queue_repository.dart';
+import 'package:gollist/repository/sync/drift_orphan_tombstone_repository.dart';
 
 import 'fixed_clock.dart';
 
-/// Un LocalWriter des tests, avec ses vrais repositories sur une base en
+/// Un LocalWriter et un OperationApplier des tests, avec leurs vrais
+/// repositories sur une base en
 /// mémoire, une horloge fixe et des ULID déterministes.
 class LocalWriterFixture {
   LocalWriterFixture() {
@@ -31,7 +36,17 @@ class LocalWriterFixture {
   );
   final Random _random = Random(1);
 
-  // Construit à partir des autres propriétés, donc après elles.
+  // Construits à partir des autres propriétés, donc après elles.
+  late final SyncedEntityRepositoryLocator entityRepositoryLocator =
+      SyncedEntityRepositoryLocator(<SyncedEntityRepository>[
+        DriftShoppingListRepository(database),
+        DriftCategoryRepository(database),
+        DriftItemRepository(database),
+      ]);
+  late final OperationApplier operationApplier = OperationApplier(
+    entityRepositoryLocator: entityRepositoryLocator,
+    orphanTombstoneRepository: DriftOrphanTombstoneRepository(database),
+  );
   late final LocalWriter localWriter;
 
   LocalWriter createLocalWriter(
@@ -41,9 +56,7 @@ class LocalWriterFixture {
 
     return LocalWriter(
       transactionRunner: DriftTransactionRunner(database),
-      entityRepositoryLocator: SyncedEntityRepositoryLocator(
-        <SyncedEntityRepository>[DriftItemRepository(database)],
-      ),
+      entityRepositoryLocator: entityRepositoryLocator,
       operationQueueRepository: operationQueueRepository,
       deviceIdRepository: DriftDeviceIdRepository(
         database: database,

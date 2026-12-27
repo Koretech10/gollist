@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:gollist/database/gollist_database.dart';
+import 'package:gollist/domain/sync/enum/operation_kind.dart';
 import 'package:gollist/domain/sync/exception/unknown_sync_field_exception.dart';
 import 'package:gollist/domain/sync/repository/synced_entity_repository.dart';
 import 'package:gollist/domain/sync/value_object/hlc.dart';
@@ -21,10 +22,7 @@ class DriftItemRepository implements SyncedEntityRepository {
 
   @override
   Future<SyncedEntityState?> findState(String entityId) async {
-    final Item? item =
-        await (_database.select(_database.itemTable)
-              ..where(($ItemTableTable table) => table.id.equals(entityId)))
-            .getSingleOrNull();
+    final Item? item = await _findItem(entityId);
     if (item == null) {
       return null;
     }
@@ -44,6 +42,32 @@ class DriftItemRepository implements SyncedEntityRepository {
         'position': item.positionHlc,
       },
       deletedHlc: item.deletedHlc,
+    );
+  }
+
+  @override
+  Future<bool> canAttach(Operation operation) async {
+    if (operation.kind == OperationKind.create) {
+      final Map<String, Object?> createdValue =
+          operation.value as Map<String, Object?>;
+
+      return _hasCategory(
+        categoryId: createdValue['category'] as String,
+        shoppingListId: createdValue['shoppingList'] as String,
+      );
+    }
+    if (operation.field != 'category') {
+      return true;
+    }
+
+    final Item? item = await _findItem(operation.entityId);
+    if (item == null) {
+      return false;
+    }
+
+    return _hasCategory(
+      categoryId: operation.value as String,
+      shoppingListId: item.shoppingListId,
     );
   }
 
@@ -76,12 +100,14 @@ class DriftItemRepository implements SyncedEntityRepository {
 
   @override
   Future<void> writeField(Operation operation) async {
-    final ItemTableCompanion fieldChange = _createFieldChange(operation);
+    ItemTableCompanion itemChange = _createFieldChange(operation);
+    if (await _isLatestWrite(operation)) {
+      itemChange = itemChange.copyWith(
+        updatedById: Value<String>(operation.authorId),
+      );
+    }
 
-    await _update(
-      operation.entityId,
-      fieldChange.copyWith(updatedById: Value<String>(operation.authorId)),
-    );
+    await _update(operation.entityId, itemChange);
   }
 
   @override
@@ -93,6 +119,39 @@ class DriftItemRepository implements SyncedEntityRepository {
         deletedHlc: Value<Hlc?>(operation.hlc),
       ),
     );
+  }
+
+  Future<Item?> _findItem(String itemId) async {
+    return (_database.select(_database.itemTable)
+          ..where(($ItemTableTable table) => table.id.equals(itemId)))
+        .getSingleOrNull();
+  }
+
+  /// Une catégorie supprimée convient : l’article y reste rattaché
+  /// (CLAUDE.md §7).
+  Future<bool> _hasCategory({
+    required String categoryId,
+    required String shoppingListId,
+  }) async {
+    final Category? category =
+        await (_database.select(_database.categoryTable)..where(
+              ($CategoryTableTable table) => table.id.equals(categoryId),
+            ))
+            .getSingleOrNull();
+
+    return category != null && category.shoppingListId == shoppingListId;
+  }
+
+  /// Une modification restée hors ligne peut arriver après une plus récente
+  /// d’un autre champ : elle ne change pas l’auteur de la dernière
+  /// modification de l’article. Même règle dans ItemWriter côté serveur.
+  Future<bool> _isLatestWrite(Operation operation) async {
+    final SyncedEntityState? currentState = await findState(operation.entityId);
+    if (currentState == null) {
+      return false;
+    }
+
+    return operation.hlc.compareTo(currentState.getLatestHlc()) >= 0;
   }
 
   Future<void> _update(String itemId, ItemTableCompanion itemChange) async {

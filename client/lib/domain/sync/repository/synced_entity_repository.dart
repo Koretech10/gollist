@@ -12,6 +12,11 @@ abstract interface class SyncedEntityRepository {
   /// `null` pour une entité inconnue ; une entité supprimée est renvoyée.
   Future<SyncedEntityState?> findState(String entityId);
 
+  /// Faux si l’opération rattache l’entité à une liste ou à une catégorie
+  /// que l’appareil ne connaît pas : le serveur, qui la refuse aussi, l’a
+  /// laissée sans effet (CLAUDE.md §7).
+  Future<bool> canAttach(Operation operation);
+
   Future<void> create(Operation operation);
 
   Future<void> writeField(Operation operation);
