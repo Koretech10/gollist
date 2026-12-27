@@ -45,6 +45,7 @@ lib/
 ├── gollist_app.dart          # racine de l’application : thèmes, écran d’accueil
 ├── domain/
 │   ├── core/
+│   │   ├── repository/       # TransactionRunner : transaction de la base locale, sans dépendre de drift
 │   │   └── util/             # Dart pur : horloge, générateur d’ULID
 │   ├── sync/                 # opérations, HLC, file d’opérations, rattrapage, réconciliation
 │   │   ├── entity/           # tables drift (équivalent des entités Doctrine)
@@ -54,7 +55,8 @@ lib/
 │   │   ├── exception/
 │   │   ├── factory/          # Dart pur : fabriques d’objets-valeurs (HlcFactory) ; un générateur de chaînes est un utilitaire
 │   │   ├── repository/       # interfaces des repositories, implémentées dans lib/repository/
-│   │   ├── value_object/     # Dart pur : objets-valeurs (Hlc)
+│   │   ├── service/          # services qui lisent ou écrivent en base par les interfaces des repositories (LocalWriter)
+│   │   ├── value_object/     # Dart pur : objets-valeurs (Hlc, Operation)
 │   │   └── util/             # Dart pur : utilitaires, dont les règles de résolution (EntityResolver, FieldResolver, scénarios partagés) et la génération des positions (PositionGenerator)
 │   ├── shopping_list/        # listes, catégories, articles ; mêmes sous-dossiers, dont :
 │   │   └── util/             # Dart pur : grammaire F14, normalisation des désignations, détection et cumul des doublons F15
@@ -100,7 +102,7 @@ lib/
 - Les repositories écrivent leurs requêtes avec le query builder de drift (`select`, `update`…), proche de celui de Doctrine ; les classes « manager » ne sont pas générées. L’implémentation drift d’une interface du domaine est préfixée `Drift` (`DriftLastHlcRepository`).
 - Les dates sont stockées en texte ISO 8601 (`store_date_time_values_as_text` dans `build.yaml`), pour être relues en UTC et à la milliseconde.
 - L’interface lit la base par des requêtes observées (`watch`) et ne garde pas de copie parallèle de l’état.
-- Les handlers de commande n’écrivent jamais directement dans les tables synchronisées : ils passent tous par un même service de `domain/sync/`, qui écrit l’état local et ajoute l’opération à la file **dans la même transaction**.
+- Les handlers de commande n’écrivent jamais directement dans les tables synchronisées : ils passent tous par un même service de `domain/sync/`, `LocalWriter`, qui écrit l’état local et ajoute l’opération à la file **dans la même transaction**.
 - Toute modification du schéma local incrémente `schemaVersion` et ajoute une étape de migration testée. Une migration ne perd jamais la file d’opérations.
 
 ## 6. Grammaire d’interprétation (F14) et fusion (F15)
