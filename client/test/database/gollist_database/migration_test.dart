@@ -100,6 +100,43 @@ void main() {
     await database.close();
   });
 
+  test('la version 5 garde l’état de l’appareil et la file, sans membre '
+      'connu', () async {
+    const String deviceId = '01JFZ8Q3V2N6R4T7W9X0Y1Z2A3';
+    const String hlc = '1734567890123-0000-$deviceId';
+    final InitializedSchema initialSchema = await schemaVerifier.schemaAt(4);
+    initialSchema.rawDatabase.execute(
+      'INSERT INTO device_state '
+      '(id, device_id, last_hlc, last_server_sequence, instance_url) '
+      "VALUES (1, ?, ?, 42, 'https://gollist.exemple.fr')",
+      <Object>[deviceId, hlc],
+    );
+    initialSchema.rawDatabase.execute(
+      'INSERT INTO operation_queue '
+      '(id, action_id, author_id, kind, entity_type, entity_id, hlc) '
+      "VALUES ('operation', 'action', 'author', 'delete', 'Item', 'item', ?)",
+      <Object>[hlc],
+    );
+    final GollistDatabase database = GollistDatabase(
+      initialSchema.newConnection(),
+    );
+
+    final DeviceState deviceState = await database
+        .select(database.deviceStateTable)
+        .getSingle();
+    final QueuedOperation queuedOperation = await database
+        .select(database.operationQueueTable)
+        .getSingle();
+
+    expect(deviceState.deviceId, deviceId);
+    expect(deviceState.lastServerSequence, 42);
+    expect(deviceState.instanceUrl, 'https://gollist.exemple.fr');
+    expect(queuedOperation.id, 'operation');
+    expect(await database.select(database.householdMemberTable).get(), isEmpty);
+
+    await database.close();
+  });
+
   test('une base vierge prend le schéma actuel', () async {
     final GollistDatabase database = GollistDatabase(NativeDatabase.memory());
 

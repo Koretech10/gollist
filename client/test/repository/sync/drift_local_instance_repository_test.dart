@@ -11,6 +11,7 @@ import 'package:gollist/repository/sync/drift_device_id_repository.dart';
 import 'package:gollist/repository/sync/drift_local_instance_repository.dart';
 import 'package:gollist/repository/sync/drift_operation_queue_repository.dart';
 import 'package:gollist/repository/sync/drift_orphan_tombstone_repository.dart';
+import 'package:gollist/repository/user/drift_household_member_repository.dart';
 
 import '../../helpers/local_writer_fixture.dart';
 
@@ -86,6 +87,9 @@ void main() {
         hlc: Hlc.fromString('1734567890123-0000-$authorId'),
         previousHlc: null,
       ),
+    );
+    await DriftHouseholdMemberRepository(fixture.database).replaceAll(
+      const <HouseholdMember>[HouseholdMember(id: authorId, name: 'Marie')],
     );
   }
 

@@ -9,7 +9,9 @@ import 'package:gollist/domain/sync/service/operation_queue_sender.dart';
 import 'package:gollist/domain/sync/service/operation_receiver.dart';
 import 'package:gollist/domain/sync/service/operation_subscriber.dart';
 import 'package:gollist/domain/sync/value_object/recorded_operation.dart';
+import 'package:gollist/domain/user/exception/household_members_unavailable_exception.dart';
 import 'package:gollist/domain/user/exception/session_refused_exception.dart';
+import 'package:gollist/domain/user/service/household_member_refresher.dart';
 import 'package:gollist/domain/user/value_object/session.dart';
 import 'package:gollist/ui/sync/operation_subscription_keeper.dart';
 
@@ -28,13 +30,14 @@ class SyncScheduler {
     required this._operationQueueSender,
     required this._operationReceiver,
     required OperationSubscriber operationSubscriber,
+    required this._householdMemberRefresher,
     required this._onSessionRefused,
     required this._onApplicationOutdated,
   }) {
     _subscriptionKeeper = OperationSubscriptionKeeper(
       session: _session,
       operationSubscriber: operationSubscriber,
-      onSubscribed: () => unawaited(_synchronize()),
+      onSubscribed: _handleSubscription,
       onPublished: _receivePublished,
       onSessionRefused: () => _stopFor(_onSessionRefused),
       onApplicationOutdated: () => _stopFor(_onApplicationOutdated),
@@ -47,6 +50,7 @@ class SyncScheduler {
   final OperationQueueRepository _operationQueueRepository;
   final OperationQueueSender _operationQueueSender;
   final OperationReceiver _operationReceiver;
+  final HouseholdMemberRefresher _householdMemberRefresher;
   final void Function() _onSessionRefused;
   final void Function() _onApplicationOutdated;
 
@@ -61,6 +65,10 @@ class SyncScheduler {
   Timer? _retryTimer;
   bool _isWorking = false;
   bool _isExchangeRequested = false;
+
+  /// Vrai quand les membres du foyer doivent être relus : à l’ouverture, à
+  /// chaque abonnement et après un échec.
+  bool _isMemberRefreshDue = true;
   bool _isInBackground = false;
   bool _isStopped = false;
 
@@ -109,6 +117,11 @@ class SyncScheduler {
     await _work();
   }
 
+  void _handleSubscription() {
+    _isMemberRefreshDue = true;
+    unawaited(_synchronize());
+  }
+
   void _receivePublished(List<RecordedOperation> publishedBatch) {
     _publishedBatches.add(publishedBatch);
     unawaited(_work());
@@ -138,7 +151,9 @@ class SyncScheduler {
           final bool hasReceivedAll = await _operationReceiver.receivePublished(
             _publishedBatches.removeAt(0),
           );
-          if (!hasReceivedAll) {
+          if (hasReceivedAll) {
+            await _refreshHouseholdMembers();
+          } else {
             _isExchangeRequested = true;
           }
         } else {
@@ -173,6 +188,9 @@ class SyncScheduler {
       return true;
     }
     final bool hasReceived = await _receive();
+    if (hasReceived && !_isStopped) {
+      await _refreshHouseholdMembers();
+    }
 
     return hasSent && hasReceived;
   }
@@ -197,6 +215,21 @@ class SyncScheduler {
     }
 
     return true;
+  }
+
+  /// Un échec ne relance rien de lui-même : seules les initiales en
+  /// dépendent, et la prochaine synchronisation réessaiera.
+  Future<void> _refreshHouseholdMembers() async {
+    try {
+      if (_isMemberRefreshDue) {
+        await _householdMemberRefresher.refresh(_session);
+        _isMemberRefreshDue = false;
+      } else {
+        await _householdMemberRefresher.refreshIfCheckerIsUnknown(_session);
+      }
+    } on HouseholdMembersUnavailableException {
+      _isMemberRefreshDue = true;
+    }
   }
 
   void _scheduleRetry() {
